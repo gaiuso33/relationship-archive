@@ -54,9 +54,9 @@ A reviewer checks that:
 - the security and privacy checklist holds, for example access checks on private data and no personal data in logs;
 - documentation is updated and the diff contains nothing unrelated.
 
-Merging requires passing CI. A separate Security workflow adds the "Secret scan" and "Dependency audit" jobs (see [docs/security-checks.md](docs/security-checks.md)); a failing "Dependency audit" is not required to merge but must not be ignored. The two main CI jobs are **Frontend checks** and **Backend checks**, and `main` requires both to pass before a pull request can be merged.
+Merging requires passing CI. A separate Security workflow adds the "Secret scan" and "Dependency audit" jobs (see [docs/security-checks.md](docs/security-checks.md)); a failing "Dependency audit" is not required to merge but must not be ignored. The main CI jobs are **Frontend checks**, **Backend checks** and **End-to-end journey**. `main` requires **Frontend checks**, **Backend checks** and **Secret scan** to pass before a pull request can be merged. **End-to-end journey** is not a required check, but do not ignore a failure.
 
-`main` is protected by a repository ruleset: changes must arrive through a pull request, both checks above are required, force pushes and deletion are blocked, and there are no bypass actors. A pull request does not have to be up to date with `main` to merge. The ruleset does not currently require an approving review, because the maintainer is the only reviewer and GitHub does not allow approving your own pull request. A review is still expected.
+`main` is protected by a repository ruleset: changes must arrive through a pull request, the three required checks above must pass, force pushes and deletion are blocked, and there are no bypass actors. A pull request does not have to be up to date with `main` to merge. The ruleset does not currently require an approving review, because the maintainer is the only reviewer and GitHub does not allow approving your own pull request. A review is still expected.
 
 ## Testing
 
@@ -70,6 +70,7 @@ Merging requires passing CI. A separate Security workflow adds the "Secret scan"
 | Apply migrations | `backend/` | `alembic upgrade head` |
 | Models and migrations agree | `backend/` | `alembic check` |
 | Tests (need PostgreSQL) | `backend/` | `pytest -q` |
+| End-to-end journey (needs PostgreSQL and [a browser](docs/end-to-end-tests.md)) | `frontend/` | `npm run test:e2e` |
 
 - Add or update tests for every behavior change, and add a regression test for every bug fix.
 - Never delete, skip or weaken a test just to make CI pass.

@@ -249,3 +249,7 @@ coverage/
 
 
 test_supabase_login.py
+
+# End-to-end test output (docs/end-to-end-tests.md)
+frontend/test-results/
+frontend/e2e-artifacts/

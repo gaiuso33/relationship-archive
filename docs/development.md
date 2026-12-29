@@ -157,13 +157,24 @@ npm run build
 
 `npm run build` also type-checks. The screens and what they do are described in [frontend-screens.md](frontend-screens.md). The separate `typecheck` step exists so a type error is reported on its own.
 
+## 6. End-to-end test
+
+One Playwright test drives the core journey through the real frontend, backend and PostgreSQL, with a local stand-in for Supabase Auth. **It does not test the live Supabase service.** With sections 2 to 5 set up and PostgreSQL running, from `frontend/`:
+
+```sh
+npx playwright install --only-shell chromium   # once, and after Playwright is updated
+npm run test:e2e
+```
+
+What it covers, what it does not, and troubleshooting: [end-to-end-tests.md](end-to-end-tests.md).
+
 ## Security checks
 
 CI also runs a secret scan and a dependency audit (the "Security" workflow). The commands to run the audits locally, and how findings are triaged, are in [security-checks.md](security-checks.md). Never commit credentials: the secret scan fails the pull request if you do.
 
 ## Before opening a pull request
 
-Run the backend checks (section 4) and the frontend checks (section 5). They must all pass. CI runs them on every pull request.
+Run the backend checks (section 4), the frontend checks (section 5) and the end-to-end test (section 6). They must all pass. CI runs them on every pull request.
 
 ## Test data
 
