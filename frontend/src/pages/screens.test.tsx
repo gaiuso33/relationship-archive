@@ -170,8 +170,10 @@ describe("edit person", () => {
   it("is prefilled", async () => {
     const { api, person } = seeded();
     renderApp({ api, entry: `/people/${person.id}/edit` });
-    expect(await screen.findByRole("heading", { name: "Edit person" })).toBeInTheDocument();
+    // The loading screen has the same heading, on a node React replaces once the person arrives.
+    // Wait for the form first, so the heading checked is the one that stays.
     expect(await screen.findByLabelText("Name")).toHaveValue("Ada Example");
+    expect(screen.getByRole("heading", { name: "Edit person" })).toBeInTheDocument();
     expect(screen.getByLabelText("Birthday (optional)")).toHaveValue("1990-05-04");
     expect(screen.getByRole("list", { name: "Interests added" })).toHaveTextContent(/Chess.*Tea/);
     expect(screen.queryByLabelText(/time ?zone/i)).not.toBeInTheDocument();
