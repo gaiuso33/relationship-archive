@@ -29,7 +29,7 @@ The architecture must:
 | Authentication | Supabase Auth | Managed identity and sign-in |
 | Backend tests | pytest | Business logic, API, authorization, and database tests |
 | Frontend tests | Vitest and React Testing Library | Component and interaction tests |
-| End-to-end tests | Playwright, introduced when useful | Critical user journeys |
+| End-to-end tests | Playwright | Critical user journeys |
 | CI/CD | GitHub Actions | Automated quality checks and deployment workflows |
 | Hosting | To be decided | Frontend, API, and database hosting |
 
@@ -236,7 +236,7 @@ Public profile discovery and AI-based memory extraction are outside the initial 
 - Tests for forms and validation.
 
 ### End-to-end
-Introduce Playwright tests for critical journeys, including signing in, creating a person, adding a note, and viewing the person's information.
+A Playwright test covers the core journey: signing in, creating a person, adding a note, and viewing the person's information. It uses a local stand-in for Supabase Auth, so it does not test the live service: see [end-to-end-tests.md](end-to-end-tests.md).
 
 Tests must not use real personal information.
 
