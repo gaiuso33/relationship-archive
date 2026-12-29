@@ -246,3 +246,6 @@ credentials.json
 # OS and tooling files
 .DS_Store
 coverage/
+
+
+test_supabase_login.py
