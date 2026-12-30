@@ -12,7 +12,7 @@ A private-by-default application for remembering meaningful details about the pe
 - Add and read notes about a person. The API can also edit and delete notes, but the screens for that are not built ([#70](https://github.com/gaiuso33/relationship-archive/issues/70)).
 - Each user can reach only their own records; the backend checks this on every request.
 
-Data export, account deletion, birthday views and reminders are not built yet.
+The API can export one person as a JSON file, but the screen for it is not built ([#104](https://github.com/gaiuso33/relationship-archive/issues/104)). Full export, account deletion, birthday views and reminders are not built yet.
 
 ## Stack
 
@@ -37,5 +37,5 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow: issues, branch names, 
 - [Architecture](docs/architecture.md) and [decision records](docs/decisions/)
 - [Development guide](docs/development.md)
 - [End-to-end test](docs/end-to-end-tests.md), including what it does not cover
-- API: [people](docs/people-api.md) and [notes](docs/notes-api.md)
+- API: [people](docs/people-api.md), [notes](docs/notes-api.md) and [exports](docs/exports-api.md)
 - [Security checks](docs/security-checks.md)

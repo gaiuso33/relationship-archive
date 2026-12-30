@@ -1,6 +1,6 @@
 # Design proposal: re-authentication, export tickets and account deletion
 
-**Status: partly accepted. Only the person deletion summary is implemented (issue #102).** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Still proposed (stage 2):** re-authentication, full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
+**Status: partly accepted. The person deletion summary (issue #102) and the export of one person in the API (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Still proposed (stage 2):** re-authentication, full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
 
 ## Re-authentication
 
@@ -40,7 +40,7 @@ If the password timestamp survives a refresh and a new sign-in gives a new `sess
 
 ## Export ticket and download flow
 
-Owner-decided: server-generated JSON; single-use tickets bound to the authenticated user and the export type; no email; no reusable secret in a URL; initial expiry two minutes. The JSON field list is unresolved.
+Owner-decided: server-generated JSON; single-use tickets bound to the authenticated user and the export type; no email; no reusable secret in a URL; initial expiry two minutes. The JSON fields for one person are approved ([exports-api.md](exports-api.md#the-file)); those for the full archive are unresolved.
 
 **Accepted for `person` exports (stage 1).** The `archive` parts below are stage 2 and still proposed.
 
@@ -50,7 +50,7 @@ Owner-decided: server-generated JSON; single-use tickets bound to the authentica
 2. **Redeem.** `POST /api/v1/exports/download` with a body `{"ticket": "...", "scope": "person"}` and the bearer token. The client states the scope so that a ticket for one export type cannot be used as the other. In one statement the server marks the ticket consumed **only if** the hash matches, the owner is the caller, the scope matches, it is unconsumed and it has not expired. If no row changed, the answer is the same `404` for every reason (unknown, used, expired, someone else's, wrong type), and `export.person/refused` is written. If a row changed, the server builds the JSON **now** from the database (no stored copy), writes `export.person/downloaded`, commits, and then answers `200` with `Content-Type: application/json`, `Content-Disposition: attachment` and `Cache-Control: no-store`. If building the file fails, the transaction rolls back and the ticket can be used again.
 3. The frontend fetches the response as a file and offers it to the user. A plain link cannot send the bearer token, which is why the ticket is redeemed by a `POST` and not a link.
 
-Properties: the ticket never appears in a URL, header or log; a second use fails; another user's token is useless without their ticket; a leaked ticket alone is useless without that user's bearer token. Expired rows are removed by a cleanup on later requests (no scheduler). The body of both requests is never logged. The export has no pagination; a very large archive is a known limit to measure before release.
+Properties: the ticket never appears in a URL, header or log; a second use fails; another user's token is useless without their ticket; a leaked ticket alone is useless without that user's bearer token. A user's used and expired rows are removed when they next ask for an export (no scheduler). The body of both requests is never logged. The export has no pagination; a very large archive is a known limit to measure before release.
 
 ## Person deletion summary
 
@@ -119,7 +119,7 @@ The same call, `DELETE /api/v1/account`, is idempotent. If the owner's state is 
 
 ## Decisions needed before stage 2
 
-Stage 1 needs only the JSON field list, before the export is built.
+Nothing in stage 1 is waiting for a decision.
 
 1. Approve or amend the pending-deletion design, including keeping `(owner_id, purge_after)` until earlier tokens expire, and whether to reject tokens with an over-long lifetime.
 2. Run the Supabase freshness check above, then choose the recency window.
