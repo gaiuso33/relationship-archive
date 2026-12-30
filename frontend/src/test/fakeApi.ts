@@ -28,7 +28,7 @@ export const errorBody = (code: string, extra: Record<string, unknown> = {}) => 
 /**
  * A small in-memory stand-in for the people and notes API, with synthetic data. It follows the
  * documented contract closely enough for the screens: owner-less records, trimmed names, notes
- * newest first with `limit` and `offset`, 204 on delete, and `{"error": {...}}` failures. Nothing
+ * newest first with `limit` and `offset`, a summary on delete, and `{"error": {...}}` failures. Nothing
  * here touches the network.
  */
 export class FakeApi {
@@ -140,8 +140,9 @@ export class FakeApi {
       if (call.method === "PATCH") return this.updatePerson(person, call.body);
       if (call.method === "DELETE") {
         this.people = this.people.filter((p) => p.id !== personId);
+        const before = this.notes.length;
         this.notes = this.notes.filter((n) => n.person_id !== personId);
-        return new Response(null, { status: 204 });
+        return json(200, { deleted: true, notes_deleted: before - this.notes.length });
       }
     }
     if (tail === "notes" && segments.length === 5) {

@@ -1,6 +1,6 @@
 # Project status
 
-**Last reviewed:** 2026-12-30, against `main` at `2abd829`
+**Last reviewed:** 2026-12-30, against `main` at `7f05734`
 **Current milestone:** v0.2.0, Private Archive
 
 This page is a summary. [GitHub Issues](https://github.com/gaiuso33/relationship-archive/issues) are the source of truth for open work.
@@ -18,7 +18,7 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 | Notes | Add and read in the API and the screens; edit and delete in the API only | [notes-api.md](notes-api.md) |
 | Ownership | A user can reach only their own records; someone else's record looks like a missing one | [people-api.md](people-api.md) |
 | Logging and errors | Allowlisted log fields and fixed error messages, to keep personal content out of logs | [logging-and-errors.md](logging-and-errors.md) |
-| Audit records | The table and the service that writes to it. **No route uses them yet**, so nothing is recorded | [audit-records.md](audit-records.md) |
+| Audit records | Deleting a person is recorded, without personal content | [audit-records.md](audit-records.md) |
 | CI | Frontend and backend checks, an end-to-end browser test, a secret scan and a dependency audit | [CONTRIBUTING.md](../CONTRIBUTING.md), [security-checks.md](security-checks.md) |
 
 ## What is left
@@ -26,7 +26,7 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 **In v0.2**
 
 - [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Deleting one person and their notes already works; exports and account deletion do not exist. The work has two stages ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages)):
-  - **Stage 1, accepted:** the audit record storage is built ([#100](https://github.com/gaiuso33/relationship-archive/issues/100)). A summary when a person is deleted, and exporting one person, are not built yet.
+  - **Stage 1, accepted:** audit records ([#100](https://github.com/gaiuso33/relationship-archive/issues/100)) and the summary when a person is deleted ([#102](https://github.com/gaiuso33/relationship-archive/issues/102)) are built. Exporting one person is not built yet.
   - **Stage 2, still proposed:** re-authentication, full-archive export and account deletion. The [planning package, revision 4](../v0.2-planning-package-rev4.md) is a review draft, not approved.
 
 **Open from v0.1**
@@ -49,4 +49,4 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 ## Next step
 
-Continue stage 1 of #16 with the person deletion summary, which will be the first feature to write audit records. The export's JSON field list must be agreed before the export is built.
+Agree the JSON field list for exporting one person, then build that export. It completes stage 1 of #16.

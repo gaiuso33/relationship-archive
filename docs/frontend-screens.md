@@ -64,10 +64,14 @@ matching the API's 404.
   notes is not offered** (follow-up issue #70).
 - **Delete person.** A second, explicit step names the consequence (their notes are deleted too and
   it cannot be undone). Focus moves to "Cancel" when it opens and returns to the opener on cancel.
-  Success returns to the list with "Person deleted.".
+  Success returns to the list and says how many notes were deleted and what is kept, for example
+  "Person deleted, along with 3 notes. We keep a record that a deletion happened, without their name
+  or notes." If the API's number is missing or unusable, the number is left out: the person is gone,
+  so it is not shown as an error.
 
-One-time messages ("Person added.", "Changes saved.", "Person deleted.") travel as a fixed key in
-the navigation state and are looked up in a fixed table; no name or other text from the archive is
+One-time messages ("Person added.", "Changes saved.", and the deletion summary) travel as a fixed key
+in the navigation state and are looked up in a fixed table. The deletion also carries the number of
+notes, which is checked to be a whole number before it is shown; no name or other text from the archive is
 put in history. The key is removed once shown.
 
 ## Privacy

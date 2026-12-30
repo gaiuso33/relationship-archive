@@ -99,8 +99,8 @@ requested person, are always applied. A person with no notes gives `200` and `{"
 
 Notes are deleted permanently (hard delete): there is no soft delete and no undo.
 
-Deleting a person deletes all their notes, through the database foreign key (`ON DELETE
-CASCADE`). Notes about the caller's other people, and other users' notes, are not affected
+Deleting a person deletes all their notes and reports how many. The database foreign key (`ON DELETE
+CASCADE`) guarantees that none is left behind. Notes about the caller's other people, and other users' notes, are not affected
 ([people-api.md](people-api.md)).
 
 ## Privacy guarantees

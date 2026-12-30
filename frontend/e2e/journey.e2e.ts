@@ -8,7 +8,7 @@ function required(name: string): string {
   return value;
 }
 
-test("sign in, add a person, add a note, and see both again", async ({ page, request }) => {
+test("sign in, add a person and a note, see both again, and delete them", async ({ page, request }) => {
   const run = randomBytes(4).toString("hex");
   const name = `Synthetic Person ${run}`;
   const note = `Synthetic note ${run}: suggested a trail walk.`;
@@ -50,6 +50,14 @@ test("sign in, add a person, add a note, and see both again", async ({ page, req
     await expect(page.getByText("March 12, 1990")).toBeVisible();
     await expect(page.getByRole("list", { name: "Interests" })).toContainText("hiking");
     await expect(notes).toContainText(note);
+  });
+
+  await test.step("delete the person and their note", async () => {
+    await page.getByRole("button", { name: "Delete person" }).click();
+    await page.getByRole("button", { name: "Delete permanently" }).click();
+    await expect(page.getByText("Person deleted, along with 1 note.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("You have not added anyone yet.")).toBeVisible();
   });
 
   await test.step("the backend checked the token with the stub's public key", async () => {

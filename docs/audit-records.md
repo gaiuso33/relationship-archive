@@ -3,9 +3,8 @@
 A record that an export or deletion happened, kept for the user it belongs to (issue #100). The
 decision is in [ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decision 1.
 
-**Status.** The table and the service that writes to it exist. **No route uses them yet**, so
-nothing is recorded. They will be used by the person deletion summary and by the export of one
-person.
+**Status.** Deleting a person is recorded (issue #102). The export of one person is not built yet,
+so nothing writes its events.
 
 ## What a record holds
 
@@ -26,7 +25,10 @@ Table `audit_events` (migration `0004`):
 | | `refused` | A ticket was refused. `person_id` may be missing, because the ticket may be unknown |
 | `person.deletion` | `started` | A deletion is about to run |
 | | `completed` | The person was deleted |
-| | `failed` | The deletion failed and nothing was deleted |
+| | `failed` | This attempt deleted nothing: it failed and was undone, or another request deleted the person first |
+
+A `started` with nothing after it means the outcome is unknown: the server stopped, `failed` could not
+be saved, or the connection was lost while the deletion was being saved.
 
 **Never recorded:** names, notes, interests, preferences, search text, email addresses, tokens or IP
 addresses. There is no free-text column to put them in. Rejected tokens, and requests for a person

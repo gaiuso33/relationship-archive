@@ -3,7 +3,7 @@
 This is the only module that queries `Person`. There is deliberately no function that reads,
 changes or deletes a person by id alone: the owner is a required argument of every one, and
 every statement carries `Person.owner_id == owner_id`. A person who belongs to someone else is
-therefore indistinguishable from one that does not exist (the caller sees `None`/`False`), so
+therefore indistinguishable from one that does not exist (the caller sees `None`), so
 an identifier from another user can neither be used nor confirmed to exist.
 """
 
@@ -11,10 +11,14 @@ import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.errors import AppError, log_error
 from app.models.person import Person
 from app.schemas.people import PersonCreate
+from app.services import notes as notes_service
+from app.services.audit import AuditEvent, record_event
 
 
 def list_people(session: Session, owner_id: uuid.UUID) -> Sequence[Person]:
@@ -77,8 +81,51 @@ def update_person(
     return person
 
 
-def delete_person(session: Session, owner_id: uuid.UUID, person_id: uuid.UUID) -> bool:
-    statement = delete(Person).where(Person.id == person_id, Person.owner_id == owner_id)
-    deleted = session.execute(statement).rowcount > 0
+def delete_person(session: Session, owner_id: uuid.UUID, person_id: uuid.UUID) -> int | None:
+    """Delete the owner's person and their notes, with audit records (ADR-005, decision 1).
+
+    Returns how many notes were deleted, or None if the person is not theirs. `started` is
+    committed before anything is deleted; `completed` is committed together with the deletion.
+    """
+    owned = select(Person.id).where(Person.id == person_id, Person.owner_id == owner_id)
+    if session.scalar(owned) is None:
+        return None
+    record_event(session, owner_id, AuditEvent.PERSON_DELETION_STARTED, person_id=person_id)
     session.commit()
-    return deleted
+
+    try:
+        # Locking the person makes a note that is being added wait, so none escapes the count.
+        found = session.scalar(owned.with_for_update()) is not None
+        if found:
+            # Deleted here, not left to the foreign key's cascade, because this gives the exact
+            # number even if a note is deleted at the same moment.
+            notes_deleted = notes_service.delete_all_notes(session, owner_id, person_id)
+            session.execute(
+                delete(Person).where(Person.id == person_id, Person.owner_id == owner_id)
+            )
+            record_event(
+                session, owner_id, AuditEvent.PERSON_DELETION_COMPLETED, person_id=person_id
+            )
+    except Exception:
+        _record_failed_deletion(session, owner_id, person_id)
+        raise
+    if not found:
+        # Another request deleted the person first, so this one deleted nothing.
+        _record_failed_deletion(session, owner_id, person_id)
+        return None
+    # Outside the `try`: if the connection is lost while committing, the deletion may or may not
+    # have happened, so it must not be recorded as failed.
+    session.commit()
+    return notes_deleted
+
+
+def _record_failed_deletion(session: Session, owner_id: uuid.UUID, person_id: uuid.UUID) -> None:
+    """Undo the deletion and record `failed`, as a best effort: `started` is already saved."""
+    try:
+        session.rollback()
+        record_event(session, owner_id, AuditEvent.PERSON_DELETION_FAILED, person_id=person_id)
+        session.commit()
+    except AppError:
+        pass  # `record_event` has logged it.
+    except SQLAlchemyError as error:
+        log_error("audit_write_failed", error)

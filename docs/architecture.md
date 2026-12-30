@@ -168,7 +168,7 @@ Likely initial endpoints:
 - `POST /api/v1/people/search` — search the authenticated user's people by name (body `{"query": "..."}`; names only).
 - `GET /api/v1/people/{person_id}` — retrieve an authorized person.
 - `PATCH /api/v1/people/{person_id}` — update an authorized person.
-- `DELETE /api/v1/people/{person_id}` — delete an authorized person, and their notes.
+- `DELETE /api/v1/people/{person_id}` — delete an authorized person, and their notes, and report how many notes.
 - `GET /api/v1/people/{person_id}/notes` — list notes for an authorized person (paginated).
 - `POST /api/v1/people/{person_id}/notes` — add a note.
 - `PATCH /api/v1/people/{person_id}/notes/{note_id}` — edit a note.
@@ -245,7 +245,7 @@ Public profile discovery and AI-based memory extraction are outside the initial 
 - Tests for forms and validation.
 
 ### End-to-end
-A Playwright test covers the core journey: signing in, creating a person, adding a note, and viewing the person's information. It uses a local stand-in for Supabase Auth, so it does not test the live service: see [end-to-end-tests.md](end-to-end-tests.md).
+A Playwright test covers the core journey: signing in, creating a person, adding a note, viewing the person's information, and deleting the person. It uses a local stand-in for Supabase Auth, so it does not test the live service: see [end-to-end-tests.md](end-to-end-tests.md).
 
 Tests must not use real personal information.
 

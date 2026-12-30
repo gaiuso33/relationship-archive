@@ -9,7 +9,7 @@ a request or a response: it comes only from the verified token.
 import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -143,6 +143,13 @@ class PersonResponse(BaseModel):
     preferences: list[str]
     created_at: datetime
     updated_at: datetime
+
+
+class PersonDeletion(BaseModel):
+    """What was removed when a person was deleted (ADR-005, decision 5)."""
+
+    deleted: Literal[True] = True
+    notes_deleted: int
 
 
 class PersonList(BaseModel):

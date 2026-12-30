@@ -1,8 +1,8 @@
 # End-to-end test
 
 One Playwright test (issue #17) drives the core journey in a real browser: a signed-out visitor is
-sent to sign in, signs in, adds a person, adds a note, reloads the page, and opens the person again
-from the list.
+sent to sign in, signs in, adds a person, adds a note, reloads the page, opens the person again
+from the list, and deletes them.
 
 > **The live Supabase service is not tested.** Sign-in goes to a small local stand-in. A passing run
 > says nothing about real accounts and password checks, token refresh, sign-out at Supabase, email
