@@ -1,6 +1,6 @@
 # ADR-005: Export Delivery, Audit Records and Account Deletion
 
-- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; everything marked stage 2 is still **Proposed**. Nothing in it is implemented yet. See [Stages](#stages).
+- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; everything marked stage 2 is still **Proposed**. The audit record storage (decision 1) is implemented: see [audit-records.md](../audit-records.md). The rest is not implemented yet. See [Stages](#stages).
 - **Date:** 2026-11-09
 - **Decision owners:** Project maintainer
 - **Relates to:** [ADR-002](ADR-002-authentication-and-authorization.md) (server-side authorization; privileged credentials stay on the server), [ADR-003](ADR-003-data-and-privacy.md) (export, deletion, no personal content in logs; **not edited**), [ADR-004](ADR-004-token-verification.md) (local token verification), the product requirements (sections 7.2 and 7.4, J10 to J12) and issue #16.

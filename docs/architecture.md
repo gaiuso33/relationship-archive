@@ -141,6 +141,15 @@ The first data model should support:
 - Note content.
 - Creation and update timestamps.
 
+### Audit record
+- Unique internal identifier.
+- Owner identifier.
+- Event type and outcome, from a fixed list.
+- Time of the event.
+- Person identifier where relevant, kept after the person is deleted.
+
+It holds no personal content: see [audit-records.md](audit-records.md).
+
 ### Future entities
 
 Important events, reminders, discovered public profiles, and AI-generated suggestions will be added in later milestones.
