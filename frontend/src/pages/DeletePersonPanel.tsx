@@ -42,8 +42,8 @@ export function DeletePersonPanel({ person }: { person: Person }) {
     setDeleting(true);
     setError(null);
     try {
-      await deletePerson(api, person.id, abort.signal);
-      navigate("/people", { state: { notice: "person_deleted" } });
+      const notesDeleted = await deletePerson(api, person.id, abort.signal);
+      navigate("/people", { state: { notice: "person_deleted", notesDeleted } });
     } catch (caught) {
       if (abort.signal.aborted) return;
       setError(toApiError(caught));

@@ -13,6 +13,11 @@ export function personPath(personId: string): string {
   return `/api/v1/people/${personId}`;
 }
 
+/** A whole number from 0 up, such as a number of notes. */
+export function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string");
 }
@@ -95,6 +100,13 @@ export async function updatePerson(
   return parsePerson(await api.request({ method: "PATCH", path: personPath(personId), body, signal }));
 }
 
-export async function deletePerson(api: ApiClient, personId: string, signal?: AbortSignal): Promise<void> {
-  await api.request({ method: "DELETE", path: personPath(personId), signal });
+/**
+ * Deletes a person and returns how many notes went with them. If the API confirms the deletion
+ * without a usable number, the result is `null`, not an error: the person is gone, and an error
+ * would invite the user to try again.
+ */
+export async function deletePerson(api: ApiClient, personId: string, signal?: AbortSignal): Promise<number | null> {
+  const body = await api.request({ method: "DELETE", path: personPath(personId), signal });
+  const count = typeof body === "object" && body !== null ? (body as { notes_deleted?: unknown }).notes_deleted : undefined;
+  return isCount(count) ? count : null;
 }

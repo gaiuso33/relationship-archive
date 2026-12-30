@@ -319,7 +319,11 @@ def test_a_failed_write_answers_503_and_reveals_nothing(
         db_session.execute(text("drop table audit_events"))
     else:
         db_session.execute(
-            text("alter table audit_events add constraint synthetic check (outcome = 'none')")
+            # `not valid`: applies to new rows only, whatever the table already holds.
+            text(
+                "alter table audit_events add constraint synthetic "
+                "check (outcome = 'none') not valid"
+            )
         )
     db_session.commit()
     configure_logging(test_settings, log_stream)

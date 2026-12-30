@@ -208,6 +208,10 @@ def forget_users(engine: Engine) -> None:
         connection.execute(
             text("delete from people where owner_id in (:a, :b)"), {"a": USER_A, "b": USER_B}
         )
+        # Deleting people through the API records it.
+        connection.execute(
+            text("delete from audit_events where owner_id in (:a, :b)"), {"a": USER_A, "b": USER_B}
+        )
 
 
 @pytest.fixture
@@ -321,7 +325,7 @@ def test_search_through_the_real_server_never_exposes_private_text(
         # Clean up through the real API.
         for headers in (auth_a, auth_b):
             for item in json.loads(call(port, "GET", PEOPLE, headers)[2])["items"]:
-                assert call(port, "DELETE", f"{PEOPLE}/{item['id']}", headers)[0] in (200, 204)
+                assert call(port, "DELETE", f"{PEOPLE}/{item['id']}", headers)[0] == 200
         server_output = stop_and_read()
 
     assert_clean_output(server_output)

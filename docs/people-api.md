@@ -17,7 +17,7 @@ data. Errors use the standard format in [logging-and-errors.md](logging-and-erro
 | `POST /people/search` | 200 `{"items": [Person, ...]}` | Search the caller's people by name ([below](#searching-by-name)). |
 | `GET /people/{person_id}` | 200 `Person` | Retrieve one of the caller's people. |
 | `PATCH /people/{person_id}` | 200 `Person` | Change some fields of one of the caller's people. |
-| `DELETE /people/{person_id}` | 204, no body | Delete one of the caller's people, **and all their notes**. |
+| `DELETE /people/{person_id}` | 200, `{"deleted": true, "notes_deleted": 3}` | Delete one of the caller's people, **and all their notes**. |
 
 Other statuses: `401` (missing or bad token), `404 not_found` (no such person *for this user*; not used by search),
 `422 validation_error` (invalid input, including a malformed `person_id`), `503` (token
@@ -157,9 +157,16 @@ against all five databases).
 ## Deleting a person deletes their notes
 
 Deleting a person permanently deletes every note about them ([notes-api.md](notes-api.md)).
-This is done by the database (a foreign key with `ON DELETE CASCADE`), not by application code,
-so it cannot be skipped. Notes about the caller's other people, and every other user's notes,
+`notes_deleted` is exactly how many notes were removed, even if notes are being added or deleted at
+the same moment. The service locks the person, deletes the notes and then the person, in one
+transaction. The foreign key (`ON DELETE CASCADE`) still guarantees that no note is left behind. Notes about the caller's other people, and every other user's notes,
 are not affected. There is no soft delete and no undo, so clients should ask for confirmation.
+
+Each deletion is recorded with the person's internal identifier and no content
+([audit-records.md](audit-records.md)). If the first record cannot be saved, the answer is `503` and
+nothing is deleted. If two requests delete the same person at once, one gets `200` and the other
+`404`. If the connection to the database is lost while the deletion is being saved, the client gets
+an error although the person may be gone: trying again then answers `404`.
 
 ## Storage
 

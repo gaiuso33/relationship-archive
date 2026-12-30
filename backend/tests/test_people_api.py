@@ -386,8 +386,8 @@ def test_delete_removes_own_person(client: TestClient, session: Session, as_a: d
 
     response = client.delete(f"{PEOPLE}/{gone['id']}", headers=as_a)
 
-    assert response.status_code == 204
-    assert response.content == b""
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True, "notes_deleted": 0}
     assert response.headers["Cache-Control"] == "no-store"
     assert_not_found(client.get(f"{PEOPLE}/{gone['id']}", headers=as_a))
     assert [p["id"] for p in client.get(PEOPLE, headers=as_a).json()["items"]] == [keep["id"]]
@@ -396,7 +396,7 @@ def test_delete_removes_own_person(client: TestClient, session: Session, as_a: d
 
 def test_deleting_twice_is_not_found(client: TestClient, as_a: dict) -> None:
     created = create(client, as_a)
-    assert client.delete(f"{PEOPLE}/{created['id']}", headers=as_a).status_code == 204
+    assert client.delete(f"{PEOPLE}/{created['id']}", headers=as_a).status_code == 200
 
     assert_not_found(client.delete(f"{PEOPLE}/{created['id']}", headers=as_a))
 
@@ -545,12 +545,12 @@ def test_service_layer_scopes_every_operation_to_the_owner(session: Session) -> 
 
     assert people_service.get_person(session, other, person.id) is None
     assert people_service.update_person(session, other, person.id, {"display_name": "X"}) is None
-    assert people_service.delete_person(session, other, person.id) is False
+    assert people_service.delete_person(session, other, person.id) is None
     assert people_service.list_people(session, other) == []
     # Nothing changed, and the owner still has full access.
     mine = people_service.get_person(session, owner, person.id)
     assert mine is not None and mine.display_name == "Mine"
-    assert people_service.delete_person(session, owner, person.id) is True
+    assert people_service.delete_person(session, owner, person.id) == 0
 
 
 # --- missing records and malformed identifiers -----------------------------------------------

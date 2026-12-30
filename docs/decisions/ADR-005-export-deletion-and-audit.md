@@ -1,6 +1,6 @@
 # ADR-005: Export Delivery, Audit Records and Account Deletion
 
-- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; everything marked stage 2 is still **Proposed**. The audit record storage (decision 1) is implemented: see [audit-records.md](../audit-records.md). The rest is not implemented yet. See [Stages](#stages).
+- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; everything marked stage 2 is still **Proposed**. Audit records and the person deletion summary (decision 5) are implemented: see [audit-records.md](../audit-records.md) and [people-api.md](../people-api.md). The export is not implemented yet. See [Stages](#stages).
 - **Date:** 2026-11-09
 - **Decision owners:** Project maintainer
 - **Relates to:** [ADR-002](ADR-002-authentication-and-authorization.md) (server-side authorization; privileged credentials stay on the server), [ADR-003](ADR-003-data-and-privacy.md) (export, deletion, no personal content in logs; **not edited**), [ADR-004](ADR-004-token-verification.md) (local token verification), the product requirements (sections 7.2 and 7.4, J10 to J12) and issue #16.
@@ -37,13 +37,13 @@ Issue #16 adds export and deletion. The owner has decided what the product does 
   | `event_type` | Outcomes | When |
   |---|---|---|
   | `export.person` | `issued`, `downloaded`, `refused` | A ticket is created, is redeemed, or is refused at redemption (unknown, expired, already used, wrong user or wrong type) |
-  | `person.deletion` | `started`, `completed`, `failed` | Before the deletion, with the deletion, or after it failed |
+  | `person.deletion` | `started`, `completed`, `failed` | Before the deletion, with the deletion, or after this attempt deleted nothing |
 
 - **If the audit record cannot be written, the action does not happen:**
   - `person.deletion/started` is committed before the deletion begins. If it cannot be written, the request answers `503` and nothing is deleted.
   - `person.deletion/completed`, `export.person/issued` and `export.person/downloaded` are written in the same transaction as the action, so neither can exist without the other.
   - `export.person/refused` is committed before the refusal is answered. If it cannot be written, the answer is `503`.
-  - `person.deletion/failed` is best effort: nothing was deleted, and the committed `started` record already shows the attempt.
+  - `person.deletion/failed` is best effort: nothing was deleted, and the committed `started` record already shows the attempt. If the connection is lost while the deletion is being committed, the outcome is unknown, so `failed` is not recorded.
 - **Deliberately not recorded:** rejected or invalid tokens (no verified user, and the volume is chosen by whoever sends them; these stay as counted, privacy-safe log events), requests for a person who is missing or belongs to someone else (reported as `404`; recording them is a separate decision), and attempted email addresses.
 - **Retention is Unresolved.** No period is chosen here. Until the owner decides, rows are kept for the life of the account, and the documentation must say so.
 

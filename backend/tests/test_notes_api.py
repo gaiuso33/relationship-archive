@@ -565,6 +565,7 @@ def test_the_service_layer_requires_the_owner_and_the_person_everywhere() -> Non
         "create_note",
         "update_note",
         "delete_note",
+        "delete_all_notes",
     }
     for function in functions:
         parameters = list(inspect.signature(function).parameters)
@@ -585,6 +586,8 @@ def test_the_service_layer_scopes_every_operation_to_the_owner_and_person(
     assert notes_service.delete_note(session, other, one, note_id) is False
     assert notes_service.update_note(session, owner, two, note_id, "x") is None
     assert notes_service.delete_note(session, owner, two, note_id) is False
+    assert notes_service.delete_all_notes(session, other, one) == 0
+    assert notes_service.delete_all_notes(session, owner, two) == 0
     assert [r[3] for r in note_rows(session)] == ["Mine"]
 
 
@@ -610,7 +613,8 @@ def test_deleting_a_person_removes_only_that_persons_notes(
 
     response = client.delete(f"{PEOPLE}/{doomed}", headers=as_a)
 
-    assert response.status_code == 204
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True, "notes_deleted": 2}
     assert sorted(row[3] for row in note_rows(session)) == ["b1", "k1"]
     assert_not_found(client.get(notes_url(doomed), headers=as_a))
     assert client.get(notes_url(kept), headers=as_a).json()["items"] == [survivor]

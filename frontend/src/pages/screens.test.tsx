@@ -263,10 +263,13 @@ describe("person detail", () => {
 });
 
 describe("delete person", () => {
-  async function openDetail() {
+  const KEPT = "We keep a record that a deletion happened, without their name or notes.";
+  const ONE_NOTE = `Person deleted, along with 1 note. ${KEPT}`;
+
+  async function openDetail(notes = 1) {
     const api = new FakeApi();
     const person = api.addPerson({ display_name: "Ada Example" });
-    api.addNote(person.id, "Synthetic note one");
+    for (let i = 1; i <= notes; i += 1) api.addNote(person.id, `Synthetic note ${i}`);
     renderApp({ api, entry: `/people/${person.id}` });
     await screen.findByRole("heading", { name: "Ada Example" });
     return { api, person };
@@ -294,11 +297,30 @@ describe("delete person", () => {
     const { api } = await openDetail();
     click("Delete person");
     click("Delete permanently");
-    expect(await screen.findByText("Person deleted.")).toBeInTheDocument();
+    expect(await screen.findByText(ONE_NOTE)).toBeInTheDocument();
     expect(where()).toBe("/people");
     expect(await screen.findByText("You have not added anyone yet.")).toBeInTheDocument();
     expect(api.callsTo("DELETE", ONE)).toHaveLength(1);
     expect(api.notes).toHaveLength(0);
+  });
+
+  it.each([
+    [0, `Person deleted. They had no notes. ${KEPT}`],
+    [3, `Person deleted, along with 3 notes. ${KEPT}`],
+  ])("says how many notes were deleted: %i", async (count, message) => {
+    await openDetail(count);
+    click("Delete person");
+    click("Delete permanently");
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it("still reports the deletion when the API's number is unusable, and shows nothing else from it", async () => {
+    const { api } = await openDetail();
+    api.failNext("DELETE", ONE, () => reply(200, { deleted: true, notes_deleted: "SECRET" }));
+    click("Delete person");
+    click("Delete permanently");
+    expect(await screen.findByText(`Person deleted. ${KEPT}`)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("SECRET");
   });
 
   it("keeps the person and offers another try when deleting fails", async () => {
@@ -310,7 +332,7 @@ describe("delete person", () => {
     expect(where()).toMatch(/^\/people\/[0-9a-f-]{36}$/);
     expect(api.people).toHaveLength(1);
     click("Delete permanently");
-    expect(await screen.findByText("Person deleted.")).toBeInTheDocument();
+    expect(await screen.findByText(ONE_NOTE)).toBeInTheDocument();
   });
 
   it("does not send a second DELETE while the first is running", async () => {
@@ -322,8 +344,8 @@ describe("delete person", () => {
     expect(busy).toBeDisabled();
     fireEvent.click(busy);
     expect(api.callsTo("DELETE", ONE)).toHaveLength(1);
-    await act(async () => gate.resolve(new Response(null, { status: 204 })));
-    expect(await screen.findByText("Person deleted.")).toBeInTheDocument();
+    await act(async () => gate.resolve(reply(200, { deleted: true, notes_deleted: 1 })));
+    expect(await screen.findByText(ONE_NOTE)).toBeInTheDocument();
   });
 });
 

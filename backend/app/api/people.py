@@ -17,6 +17,7 @@ from app.db.session import get_session
 from app.models.person import Person
 from app.schemas.people import (
     PersonCreate,
+    PersonDeletion,
     PersonId,
     PersonList,
     PersonResponse,
@@ -87,12 +88,9 @@ def update_person(
     return PersonResponse.model_validate(_found(person))
 
 
-@router.delete(
-    "/{person_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete one of my people",
-    responses=_NOT_FOUND,
-)
-def delete_person(person_id: PersonId, user: CurrentUser, session: SessionDep) -> None:
-    if not people_service.delete_person(session, user.user_id, person_id):
+@router.delete("/{person_id}", summary="Delete one of my people", responses=_NOT_FOUND)
+def delete_person(person_id: PersonId, user: CurrentUser, session: SessionDep) -> PersonDeletion:
+    notes_deleted = people_service.delete_person(session, user.user_id, person_id)
+    if notes_deleted is None:
         raise AppError(ErrorCode.NOT_FOUND)
+    return PersonDeletion(notes_deleted=notes_deleted)

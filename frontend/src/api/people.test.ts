@@ -82,12 +82,20 @@ describe("people helpers", () => {
     expect(request.mock.calls[0][0].body).toEqual({ birthday: null });
   });
 
-  it("deletePerson sends DELETE and accepts 204 (undefined)", async () => {
-    const { client, request } = stubClient(undefined);
-    await expect(deletePerson(client, ID)).resolves.toBeUndefined();
+  it("deletePerson sends DELETE and returns the number of notes deleted", async () => {
+    const { client, request } = stubClient({ deleted: true, notes_deleted: 3 });
+    await expect(deletePerson(client, ID)).resolves.toBe(3);
     expect(request.mock.calls[0][0]).toMatchObject({ method: "DELETE", path: `/api/v1/people/${ID}` });
     expect(request.mock.calls[0][0].body).toBeUndefined();
   });
+
+  it.each([[undefined], [null], ["3"], [{}], [{ notes_deleted: "3" }], [{ notes_deleted: -1 }], [{ notes_deleted: 1.5 }]])(
+    "deletePerson does not fail after a confirmed deletion when the number is unusable: %j",
+    async (body) => {
+      const { client } = stubClient(body);
+      await expect(deletePerson(client, ID)).resolves.toBeNull();
+    },
+  );
 
   it.each([
     ["not an object", "nope"],
@@ -184,7 +192,7 @@ describe("helpers through the real API client", () => {
     expect(api.calls.every((c) => c.authorization === `Bearer ${TOKEN}`)).toBe(true);
     expect(api.calls[0].contentType).toBe("application/json");
     expect(api.calls[2].search).toBe("?limit=20&offset=0");
-    await deletePerson(client, created.id);
+    expect(await deletePerson(client, created.id)).toBe(1);
     await expect(getPerson(client, created.id)).rejects.toMatchObject({ kind: "not_found" });
   });
 

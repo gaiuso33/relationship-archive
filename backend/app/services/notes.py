@@ -110,6 +110,15 @@ def update_note(
     return note
 
 
+def delete_all_notes(session: Session, owner_id: uuid.UUID, person_id: uuid.UUID) -> int:
+    """Delete every note about the owner's person and return how many. **Does not commit.**
+
+    It is one step of deleting a person (`people.delete_person`), which commits it.
+    """
+    statement = delete(Note).where(Note.person_id == person_id, Note.owner_id == owner_id)
+    return session.execute(statement).rowcount
+
+
 def delete_note(
     session: Session, owner_id: uuid.UUID, person_id: uuid.UUID, note_id: uuid.UUID
 ) -> bool:
