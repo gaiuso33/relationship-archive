@@ -1,41 +1,49 @@
-# Relationship Archive — Project Status
+# Project status
 
-**Last reviewed:** 2026-10-27  
-**Current milestone:** v0.1.0 — Engineering Foundation  
-**Current phase:** Planning completed; implementation preparation
+**Last reviewed:** 2026-12-29, against `main` at `e3bc4ee`
+**Current milestone:** v0.2.0, Private Archive
 
-## Product
+This page is a summary. [GitHub Issues](https://github.com/gaiuso33/relationship-archive/issues) are the source of truth for open work.
 
-Relationship Archive is a private-by-default, AI-assisted relationship memory application.
+## Summary
 
-The initial scope is authentication, people profiles, written notes, birthdays, and basic reminders.
+The core archive works locally: a user can sign in, keep people and notes, and find them again. One v0.2 issue is still open, data export and deletion ([#16](https://github.com/gaiuso33/relationship-archive/issues/16)). Nothing is deployed, so do not put real personal data in it.
 
-AI memory assistance and public profile discovery are deferred until the core archive is working and the necessary privacy decisions have been reviewed.
+## What is built
 
-## Engineering decisions
+| Area | State | Details |
+|---|---|---|
+| Sign-in | Email and password sign-in, sign-out, protected pages, token verification in the backend | [frontend-auth.md](frontend-auth.md), [authentication.md](authentication.md) |
+| People | Add, view, edit, delete and search by name, in the API and the screens | [people-api.md](people-api.md), [frontend-screens.md](frontend-screens.md) |
+| Notes | Add and read in the API and the screens; edit and delete in the API only | [notes-api.md](notes-api.md) |
+| Ownership | A user can reach only their own records; someone else's record looks like a missing one | [people-api.md](people-api.md) |
+| Logging and errors | Allowlisted log fields and fixed error messages, to keep personal content out of logs | [logging-and-errors.md](logging-and-errors.md) |
+| CI | Frontend and backend checks, an end-to-end browser test, a secret scan and a dependency audit | [CONTRIBUTING.md](../CONTRIBUTING.md), [security-checks.md](security-checks.md) |
 
-The planned stack is React, TypeScript, Vite, Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, Supabase Auth, and GitHub Actions.
+## What is left
 
-Frontend and backend tests are planned. Deployment hosting has not yet been finalized.
+**In v0.2**
 
-See `docs/architecture.md` and `docs/decisions/` for the detailed design.
+- [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Deleting one person and their notes already works; exports and account deletion do not exist. Work waits for the owner's review of the [planning package, revision 4](../v0.2-planning-package-rev4.md) and of [ADR-005](decisions/ADR-005-export-deletion-and-audit.md). Revision 4 is a review draft and ADR-005 is Proposed: neither is approved.
 
-## Project management
+**Open from v0.1**
 
-- GitHub repository: https://github.com/gaiuso33/relationship-archive
-- Work is tracked through prioritized GitHub Issues.
-- Development uses feature branches and pull requests targeting `main`.
-- CI checks must pass before merging.
-- PR preview and production deployment workflows will be configured as hosting decisions are finalized.
+- [#1](https://github.com/gaiuso33/relationship-archive/issues/1): the [product requirements](product-requirements.md) are still a draft awaiting the owner's approval.
+- Follow-ups on CI security and dependencies: [#46](https://github.com/gaiuso33/relationship-archive/issues/46), [#50](https://github.com/gaiuso33/relationship-archive/issues/50), [#51](https://github.com/gaiuso33/relationship-archive/issues/51), [#52](https://github.com/gaiuso33/relationship-archive/issues/52), [#53](https://github.com/gaiuso33/relationship-archive/issues/53).
 
-## Completed planning work
+**Outside v0.2**
 
-The product requirements, architecture documentation, architecture decision records, GitHub workflow files, six issues, milestones, and project board have been created by the project owner.
+- [#70](https://github.com/gaiuso33/relationship-archive/issues/70): edit and delete notes in the screens.
 
-## Current implementation status
+**Later milestones:** birthdays and reminders (v0.3), AI assistance (v0.4), public profile discovery (v0.5), production beta (v0.6).
 
-The implementation state has not yet been independently verified by the assistant. Before coding, inspect the actual repository and existing issues. Do not assume the application scaffold, tests, CI pipeline, or deployment have been implemented.
+## Known limits
 
-## Next action
+- **Live Supabase is not covered by automated tests.** They use local stand-ins, so check sign-in by hand against a non-production project after changing the Supabase SDK or project settings. See [end-to-end-tests.md](end-to-end-tests.md).
+- **No sign-up or password reset.** Accounts are created in Supabase. The product requirements say anyone can register (J1), but no issue covers it yet; the open questions are listed there as U4.
+- **No hosting.** The provider is not chosen ([#33](https://github.com/gaiuso33/relationship-archive/issues/33)). Production CORS and security headers wait for that decision, and backups are not set up ([#36](https://github.com/gaiuso33/relationship-archive/issues/36)).
+- **One browser.** The end-to-end test runs in Chromium only.
 
-Inspect the repository and all six existing issues. Recommend the highest-priority actionable issue for the engineering foundation milestone. Avoid recreating existing documentation or implementing multiple issues in one pass.
+## Next step
+
+The owner reviews the decisions in revision 4. Once they are settled, #16 can be planned and built.
