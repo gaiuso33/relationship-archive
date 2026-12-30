@@ -35,6 +35,8 @@ export class FakeApi {
   people: Person[] = [];
   notes: Note[] = [];
   calls: Call[] = [];
+  /** Unused export tickets, and the person each one is for. */
+  tickets = new Map<string, string>();
   private overrides: Override[] = [];
   private counter = 0;
   private clock = Date.UTC(2026, 0, 1, 9, 0, 0);
@@ -120,6 +122,7 @@ export class FakeApi {
 
   private route(call: Call): Response {
     const segments = call.path.split("/").filter(Boolean); // api, v1, people, :id, notes, :noteId
+    if (segments[2] === "exports" && call.method === "POST") return this.exports(segments[3], call.body);
     if (segments[2] !== "people") return json(404, errorBody("not_found"));
     const [, , , personId, tail] = segments;
 
@@ -150,6 +153,26 @@ export class FakeApi {
       if (call.method === "POST") return this.createNote(person, call.body);
     }
     return json(404, errorBody("not_found"));
+  }
+
+  /** A ticket works once. The file is written the way the server does, with spaces and line breaks. */
+  private exports(action: string | undefined, body: unknown): Response {
+    const b = (body ?? {}) as Record<string, unknown>;
+    if (b.scope !== "person") return this.invalid("scope", "literal_error");
+    if (action === undefined) {
+      if (!this.people.some((p) => p.id === b.person_id)) return json(404, errorBody("not_found"));
+      this.counter += 1;
+      const ticket = `synthetic-ticket-${this.counter}-`.padEnd(43, "x");
+      this.tickets.set(ticket, String(b.person_id));
+      return json(201, { ticket, expires_at: this.stamp() });
+    }
+    const personId = this.tickets.get(String(b.ticket));
+    const person = this.people.find((p) => p.id === personId);
+    if (action !== "download" || !person) return json(404, errorBody("not_found"));
+    this.tickets.delete(String(b.ticket));
+    const notes = this.notes.filter((n) => n.person_id === personId).map((n) => ({ content: n.content }));
+    const file = { format: "relationship-archive-export", people: [{ display_name: person.display_name, notes }] };
+    return new Response(JSON.stringify(file, null, 2), { status: 200, headers: { "Content-Type": "application/json" } });
   }
 
   private invalid(field: string, type = "value_error"): Response {

@@ -18,7 +18,7 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 | Notes | Add and read in the API and the screens; edit and delete in the API only | [notes-api.md](notes-api.md) |
 | Ownership | A user can reach only their own records; someone else's record looks like a missing one | [people-api.md](people-api.md) |
 | Logging and errors | Allowlisted log fields and fixed error messages, to keep personal content out of logs | [logging-and-errors.md](logging-and-errors.md) |
-| Export of one person | A JSON file through a single-use ticket, in the API only | [exports-api.md](exports-api.md) |
+| Export of one person | A JSON file from the person's page, through a single-use ticket | [exports-api.md](exports-api.md), [frontend-screens.md](frontend-screens.md) |
 | Audit records | Deleting or exporting a person is recorded, without personal content | [audit-records.md](audit-records.md) |
 | CI | Frontend and backend checks, an end-to-end browser test, a secret scan and a dependency audit | [CONTRIBUTING.md](../CONTRIBUTING.md), [security-checks.md](security-checks.md) |
 
@@ -26,8 +26,8 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 **In v0.2**
 
-- [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Deleting one person and their notes already works; exporting one person works in the API only; full export and account deletion do not exist. The work has two stages ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages)):
-  - **Stage 1, accepted:** audit records ([#100](https://github.com/gaiuso33/relationship-archive/issues/100)) and the summary when a person is deleted ([#102](https://github.com/gaiuso33/relationship-archive/issues/102)) are built. Exporting one person ([#104](https://github.com/gaiuso33/relationship-archive/issues/104)) is built in the API; its button on the person's page is not.
+- [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Exporting or deleting one person, with their notes, already works; full export and account deletion do not exist. The work has two stages ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages)):
+  - **Stage 1, built:** audit records ([#100](https://github.com/gaiuso33/relationship-archive/issues/100)), the summary when a person is deleted ([#102](https://github.com/gaiuso33/relationship-archive/issues/102)) and exporting one person ([#104](https://github.com/gaiuso33/relationship-archive/issues/104)).
   - **Stage 2, still proposed:** re-authentication, full-archive export and account deletion. The [planning package, revision 4](../v0.2-planning-package-rev4.md) is a review draft, not approved.
 
 **Open from v0.1**
@@ -50,4 +50,4 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 ## Next step
 
-Add the export button to the person's page ([#104](https://github.com/gaiuso33/relationship-archive/issues/104)). It completes stage 1 of #16.
+Stage 1 of #16 is finished. Stage 2 is waiting for the owner's decisions, listed in the [design document](account-deletion-and-export-design.md#decisions-needed-before-stage-2). The first is a check of how real Supabase tokens show a recent sign-in.

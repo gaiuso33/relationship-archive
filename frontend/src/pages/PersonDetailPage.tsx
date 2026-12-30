@@ -10,6 +10,7 @@ import { formatDate } from "../format";
 import { useFlashNotice } from "../hooks/useFlashNotice";
 import { useResource } from "../hooks/useResource";
 import { DeletePersonPanel } from "./DeletePersonPanel";
+import { ExportPersonPanel } from "./ExportPersonPanel";
 import { NotesSection } from "./NotesSection";
 import { NotFoundPanel } from "./NotFoundPanel";
 
@@ -90,6 +91,7 @@ function PersonDetail({ personId }: { personId: string }) {
         <EntryList title="Preferences" items={person.preferences} />
       </dl>
       <NotesSection personId={person.id} />
+      <ExportPersonPanel personId={person.id} />
       <section aria-labelledby="danger-heading" className="danger-zone">
         <h2 id="danger-heading">Delete</h2>
         <DeletePersonPanel person={person} />

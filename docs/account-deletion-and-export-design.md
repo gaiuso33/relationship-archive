@@ -1,6 +1,6 @@
 # Design proposal: re-authentication, export tickets and account deletion
 
-**Status: partly accepted. The person deletion summary (issue #102) and the export of one person in the API (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Still proposed (stage 2):** re-authentication, full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
+**Status: partly accepted. The person deletion summary (issue #102) and the export of one person (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Still proposed (stage 2):** re-authentication, full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
 
 ## Re-authentication
 

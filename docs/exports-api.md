@@ -1,8 +1,9 @@
 # Exports API
 
 Exporting one person as a JSON file (issue #104). The decisions are in
-[ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decisions 1 and 2. The screen for it is not
-built yet. Exporting the whole archive is stage 2 and is not built.
+[ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decisions 1 and 2. The button is on
+the person's page ([frontend-screens.md](frontend-screens.md)). Exporting the whole archive is stage 2
+and is not built.
 
 Both calls need the normal bearer token. No extra sign-in is required.
 
