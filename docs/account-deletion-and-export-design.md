@@ -1,6 +1,6 @@
 # Design proposal: re-authentication, export tickets and account deletion
 
-**Status: proposed, for the owner's review. Nothing here is implemented or decided.** It supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
+**Status: partly accepted; nothing here is implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Still proposed (stage 2):** re-authentication, full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
 
 ## Re-authentication
 
@@ -40,21 +40,27 @@ If the password timestamp survives a refresh and a new sign-in gives a new `sess
 
 ## Export ticket and download flow
 
-Owner-decided: server-generated JSON; single-use tickets bound to the authenticated user and the export type; no email; no reusable secret in a URL; preferred initial expiry two minutes. The JSON field list and the final lifetime are unresolved.
+Owner-decided: server-generated JSON; single-use tickets bound to the authenticated user and the export type; no email; no reusable secret in a URL; initial expiry two minutes. The JSON field list is unresolved.
+
+**Accepted for `person` exports (stage 1).** The `archive` parts below are stage 2 and still proposed.
 
 **Table `export_tickets`:** `token_hash` (SHA-256, primary key), `owner_id`, `scope` (`archive` or `person`), `person_id` (null for a full export), `created_at`, `expires_at`, `consumed_at`. The ticket itself (at least 256 random bits) is never stored.
 
-1. **Request.** `POST /api/v1/exports` with a JSON body `{"scope": "archive"}` or `{"scope": "person", "person_id": "..."}` and the normal bearer token. For `archive` the re-authentication marker is consumed first. A `person_id` that is not the caller's is a `404`, the same as everywhere else. The server stores the hash, writes `export.ticket_issued`, and answers `201` with `{"ticket": "...", "expires_at": "..."}`. The ticket is in the response **body**.
-2. **Redeem.** `POST /api/v1/exports/download` with a body `{"ticket": "..."}` and the bearer token. In one statement the server marks the ticket consumed **only if** the hash matches, the owner is the caller, the scope matches, it is unconsumed and it has not expired. If no row changed, the answer is the same `404` for every reason (unknown, used, expired, someone else's, wrong type), and `export.ticket_refused` is written. If a row changed, the server builds the JSON **now** from the database (no stored copy), writes `export.downloaded`, and answers `200` with `Content-Type: application/json`, `Content-Disposition: attachment` and `Cache-Control: no-store`.
+1. **Request.** `POST /api/v1/exports` with a JSON body `{"scope": "archive"}` or `{"scope": "person", "person_id": "..."}` and the normal bearer token. For `archive` the re-authentication marker is consumed first. A `person_id` that is not the caller's is a `404`, the same as everywhere else. The server stores the hash, writes the audit record `export.person/issued` in the same transaction, and answers `201` with `{"ticket": "...", "expires_at": "..."}`. The ticket is in the response **body**.
+2. **Redeem.** `POST /api/v1/exports/download` with a body `{"ticket": "...", "scope": "person"}` and the bearer token. The client states the scope so that a ticket for one export type cannot be used as the other. In one statement the server marks the ticket consumed **only if** the hash matches, the owner is the caller, the scope matches, it is unconsumed and it has not expired. If no row changed, the answer is the same `404` for every reason (unknown, used, expired, someone else's, wrong type), and `export.person/refused` is written. If a row changed, the server builds the JSON **now** from the database (no stored copy), writes `export.person/downloaded`, commits, and then answers `200` with `Content-Type: application/json`, `Content-Disposition: attachment` and `Cache-Control: no-store`. If building the file fails, the transaction rolls back and the ticket can be used again.
 3. The frontend fetches the response as a file and offers it to the user. A plain link cannot send the bearer token, which is why the ticket is redeemed by a `POST` and not a link.
 
 Properties: the ticket never appears in a URL, header or log; a second use fails; another user's token is useless without their ticket; a leaked ticket alone is useless without that user's bearer token. Expired rows are removed by a cleanup on later requests (no scheduler). The body of both requests is never logged. The export has no pagination; a very large archive is a known limit to measure before release.
 
 ## Person deletion summary
 
-`DELETE /api/v1/people/{person_id}` changes from `204 No Content` to `200 OK` with `{"deleted": true, "notes_deleted": 3}`. A person that is not the caller's is still `404`. The API documentation, the client, the confirmation screen and the tests change together, and `person.deleted` is audited with the person identifier only.
+**Accepted (stage 1).**
+
+`DELETE /api/v1/people/{person_id}` changes from `204 No Content` to `200 OK` with `{"deleted": true, "notes_deleted": 3}`. A person that is not the caller's is still `404`. The API documentation, the client, the confirmation screen and the tests change together, and the deletion is audited as `person.deletion` with the person identifier only (ADR-005, decision 1).
 
 ## Account deletion
+
+**Proposed (stage 2).** A later review draft, [revision 4](../v0.2-planning-package-rev4.md), proposes changes to this section. Neither version is approved.
 
 **Owner direction:** a still-valid access token must not be able to create records after the delete. Add a temporary account-deletion state that blocks new authenticated writes while deletion is pending. It is operational state, not an audit record. It is removed after the Supabase identity is deleted, and if that fails only the minimum needed for a safe retry is kept. No personal content and no permanent identity-linked deletion record.
 
@@ -111,10 +117,12 @@ The same call, `DELETE /api/v1/account`, is idempotent. If the owner's state is 
 
 `account_deletions(deleted_at, outcome)` only: no identifier, kept permanently, because it identifies no one. `account_deletion_state` rows exist only while a deletion is in progress or until `purge_after`. Everything else identity-linked is gone at the end of Transaction 1.
 
-## Decisions needed before implementation
+## Decisions needed before stage 2
+
+Stage 1 needs only the JSON field list, before the export is built.
 
 1. Approve or amend the pending-deletion design, including keeping `(owner_id, purge_after)` until earlier tokens expire, and whether to reject tokens with an over-long lifetime.
 2. Run the Supabase freshness check above, then choose the recency window.
-3. Approve ADR-005, including the server-held deletion key and the exact Supabase request (to be checked against Supabase's current documentation).
-4. Confirm the final ticket lifetime and the initial audit event list.
-5. Unresolved and left open: audit retention, the JSON field list, reminder-settings scope, backup and provider retention (#33).
+3. Approve the stage 2 parts of ADR-005, including the server-held deletion key and the exact Supabase request (to be checked against Supabase's current documentation).
+4. Confirm the stage 2 audit events.
+5. Unresolved and left open: audit retention, reminder-settings scope, backup and provider retention (#33).

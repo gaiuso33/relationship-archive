@@ -1,6 +1,6 @@
 # Project status
 
-**Last reviewed:** 2026-12-29, against `main` at `e3bc4ee`
+**Last reviewed:** 2026-12-30, against `main` at `e62731e`
 **Current milestone:** v0.2.0, Private Archive
 
 This page is a summary. [GitHub Issues](https://github.com/gaiuso33/relationship-archive/issues) are the source of truth for open work.
@@ -24,7 +24,9 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 **In v0.2**
 
-- [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Deleting one person and their notes already works; exports and account deletion do not exist. Work waits for the owner's review of the [planning package, revision 4](../v0.2-planning-package-rev4.md) and of [ADR-005](decisions/ADR-005-export-deletion-and-audit.md). Revision 4 is a review draft and ADR-005 is Proposed: neither is approved.
+- [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Deleting one person and their notes already works; exports and account deletion do not exist. The work has two stages ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages)):
+  - **Stage 1, accepted, not built yet:** audit records, a summary when a person is deleted, and exporting one person.
+  - **Stage 2, still proposed:** re-authentication, full-archive export and account deletion. The [planning package, revision 4](../v0.2-planning-package-rev4.md) is a review draft, not approved.
 
 **Open from v0.1**
 
@@ -40,10 +42,10 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 ## Known limits
 
 - **Live Supabase is not covered by automated tests.** They use local stand-ins, so check sign-in by hand against a non-production project after changing the Supabase SDK or project settings. See [end-to-end-tests.md](end-to-end-tests.md).
-- **No sign-up or password reset.** Accounts are created in Supabase. The product requirements say anyone can register (J1), but no issue covers it yet; the open questions are listed there as U4.
+- **No sign-up or password reset.** Accounts are created in Supabase. The product requirements say anyone can register (J1), which is tracked in [#98](https://github.com/gaiuso33/relationship-archive/issues/98); the open questions are listed there as U4.
 - **No hosting.** The provider is not chosen ([#33](https://github.com/gaiuso33/relationship-archive/issues/33)). Production CORS and security headers wait for that decision, and backups are not set up ([#36](https://github.com/gaiuso33/relationship-archive/issues/36)).
 - **One browser.** The end-to-end test runs in Chromium only.
 
 ## Next step
 
-The owner reviews the decisions in revision 4. Once they are settled, #16 can be planned and built.
+Build stage 1 of #16, starting with audit records. The export's JSON field list must be agreed before the export is built.
