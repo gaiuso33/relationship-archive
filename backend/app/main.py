@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import health, me, notes, people
+from app.api import exports, health, me, notes, people
 from app.core.auth import JwksKeyProvider, SigningKeyProvider, TokenVerifier
 from app.core.config import Settings, get_settings
 from app.core.errors import ErrorResponse, register_exception_handlers
@@ -55,6 +55,7 @@ def create_app(
     application.include_router(me.router, prefix=API_V1_PREFIX)
     application.include_router(people.router, prefix=API_V1_PREFIX)
     application.include_router(notes.router, prefix=API_V1_PREFIX)
+    application.include_router(exports.router, prefix=API_V1_PREFIX)
     return application
 
 

@@ -11,10 +11,11 @@ from sqlalchemy.exc import IntegrityError
 from tests.db_support import BACKEND_DIR, alembic_config, ensure_head, reset_schema
 
 
-def test_there_is_a_single_linear_history_ending_at_the_audit_migration() -> None:
+def test_there_is_a_single_linear_history_ending_at_the_export_ticket_migration() -> None:
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["0004"]
+    assert script.get_heads() == ["0005"]
+    assert script.get_revision("0005").down_revision == "0004"
     assert script.get_revision("0004").down_revision == "0003"
     assert script.get_revision("0003").down_revision == "0002"
     assert script.get_revision("0002").down_revision == "0001"
@@ -47,8 +48,8 @@ def test_upgrade_from_an_empty_database_and_round_trip(db_engine: Engine) -> Non
         assert tables() == {"alembic_version", "people", "notes"}
 
         command.upgrade(config, "head")
-        assert version() == "0004"
-        assert tables() == {"alembic_version", "people", "notes", "audit_events"}
+        assert version() == "0005"
+        assert tables() == {"alembic_version", "people", "notes", "audit_events", "export_tickets"}
 
         command.downgrade(config, "0002")
         assert version() == "0002"
@@ -59,8 +60,8 @@ def test_upgrade_from_an_empty_database_and_round_trip(db_engine: Engine) -> Non
         assert tables() == {"alembic_version"}
 
         command.upgrade(config, "head")
-        assert version() == "0004"
-        assert tables() == {"alembic_version", "people", "notes", "audit_events"}
+        assert version() == "0005"
+        assert tables() == {"alembic_version", "people", "notes", "audit_events", "export_tickets"}
 
 
 def test_downgrade_with_data_removes_notes_but_keeps_people(db_engine: Engine) -> None:

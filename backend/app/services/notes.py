@@ -45,6 +45,16 @@ def list_notes(
     return session.scalars(statement).all()
 
 
+def list_all_notes(session: Session, owner_id: uuid.UUID, person_id: uuid.UUID) -> Sequence[Note]:
+    """Every note about the owner's person, newest first, for an export."""
+    statement = (
+        select(Note)
+        .where(Note.owner_id == owner_id, Note.person_id == person_id)
+        .order_by(Note.created_at.desc(), Note.id.desc())
+    )
+    return session.scalars(statement).all()
+
+
 def create_note(
     session: Session, owner_id: uuid.UUID, person_id: uuid.UUID, content: str
 ) -> Note | None:

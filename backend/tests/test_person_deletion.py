@@ -6,9 +6,8 @@ synthetic owner, whose rows are removed afterwards.
 
 import io
 import threading
-import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -26,6 +25,7 @@ from app.services import notes as notes_service
 from app.services import people as people_service
 from app.services.audit import AuditEvent, record_event
 from tests import auth_support as a
+from tests.concurrency_support import in_thread, wait_until_blocked
 
 PEOPLE = f"{API_V1_PREFIX}/people"
 SECRET = "SyntheticTextNeverLogThis"
@@ -284,44 +284,6 @@ def test_a_normal_deletion_logs_no_content_or_identifiers(
 
 
 # --- simultaneous requests -------------------------------------------------------------------
-
-
-def wait_until_blocked(engine: Engine, statement: str, timeout: float = 20.0) -> None:
-    """Return once PostgreSQL shows a matching statement waiting for a lock."""
-    query = text(
-        "select count(*) from pg_stat_activity where datname = current_database() "
-        "and pid <> pg_backend_pid() and wait_event_type = 'Lock' and query like :statement"
-    )
-    deadline = time.monotonic() + timeout
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-        while time.monotonic() < deadline:
-            if connection.execute(query, {"statement": statement}).scalar_one():
-                return
-            time.sleep(0.01)
-    raise AssertionError("the statement never waited for a lock")
-
-
-def in_thread(action: Callable[[], Any]) -> Callable[[], Any]:
-    """Start `action`, and return a function that waits for its result."""
-    outcome: dict[str, Any] = {}
-
-    def work() -> None:
-        try:
-            outcome["value"] = action()
-        except BaseException as error:  # Raised again in the test's own thread.
-            outcome["error"] = error
-
-    thread = threading.Thread(target=work)
-    thread.start()
-
-    def result() -> Any:
-        thread.join(timeout=30)
-        assert not thread.is_alive()
-        if "error" in outcome:
-            raise outcome["error"]
-        return outcome["value"]
-
-    return result
 
 
 def delete_in_own_session(engine: Engine, owner_id: uuid.UUID, person_id: uuid.UUID) -> int | None:

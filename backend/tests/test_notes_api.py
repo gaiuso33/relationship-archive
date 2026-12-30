@@ -562,6 +562,7 @@ def test_the_service_layer_requires_the_owner_and_the_person_everywhere() -> Non
     ]
     assert {f.__name__ for f in functions} == {
         "list_notes",
+        "list_all_notes",
         "create_note",
         "update_note",
         "delete_note",
@@ -581,6 +582,9 @@ def test_the_service_layer_scopes_every_operation_to_the_owner_and_person(
     one, two, note_id = uuid.UUID(person_one), uuid.UUID(person_two), uuid.UUID(note["id"])
 
     assert notes_service.list_notes(session, other, one, limit=20, offset=0) is None
+    assert notes_service.list_all_notes(session, other, one) == []
+    assert notes_service.list_all_notes(session, owner, two) == []
+    assert len(notes_service.list_all_notes(session, owner, one)) == 1
     assert notes_service.create_note(session, other, one, "x") is None
     assert notes_service.update_note(session, other, one, note_id, "x") is None
     assert notes_service.delete_note(session, other, one, note_id) is False

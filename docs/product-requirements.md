@@ -211,7 +211,7 @@ This document asks these questions and does not answer them.
 
 - **U1. Milestone mapping.** The repository has milestones v0.4.0 (AI Memory Assistant) and v0.5.0 (Public Profile Discovery) before v0.6.0 (Production Beta), while this PRD puts AI and discovery out of scope for the MVP and includes controlled deployment in it. Which milestone completes the MVP, and are v0.4.0 and v0.5.0 after the MVP?
 - **U2. Export and audit details not covered by the owner's decisions.**
-  - The exact JSON field list and structure. Without identifiers, relationships such as a note belonging to a person must be expressed by structure. To be proposed in #16 for approval.
+  - The exact JSON field list and structure. Without identifiers, relationships such as a note belonging to a person must be expressed by structure. Approved for one person on 2026-12-30 (#104, [exports-api.md](exports-api.md#the-file)). Still open for the full archive.
   - The final download-ticket lifetime. The owner's preferred initial value is two minutes.
   - How re-authentication is verified by the backend and how recent it must be. Decided: it is required immediately before a full-archive export and full account deletion, and not additionally for individual-person export or deletion. Undecided: the mechanism and the recency window. To be investigated and proposed.
   - The audit retention period. Not chosen.

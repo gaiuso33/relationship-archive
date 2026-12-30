@@ -1,6 +1,6 @@
 # ADR-005: Export Delivery, Audit Records and Account Deletion
 
-- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; everything marked stage 2 is still **Proposed**. Audit records and the person deletion summary (decision 5) are implemented: see [audit-records.md](../audit-records.md) and [people-api.md](../people-api.md). The export is not implemented yet. See [Stages](#stages).
+- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; everything marked stage 2 is still **Proposed**. Audit records and the person deletion summary (decision 5) are implemented: see [audit-records.md](../audit-records.md) and [people-api.md](../people-api.md). Exporting one person is implemented in the API: see [exports-api.md](../exports-api.md). See [Stages](#stages).
 - **Date:** 2026-11-09
 - **Decision owners:** Project maintainer
 - **Relates to:** [ADR-002](ADR-002-authentication-and-authorization.md) (server-side authorization; privileged credentials stay on the server), [ADR-003](ADR-003-data-and-privacy.md) (export, deletion, no personal content in logs; **not edited**), [ADR-004](ADR-004-token-verification.md) (local token verification), the product requirements (sections 7.2 and 7.4, J10 to J12) and issue #16.
@@ -9,6 +9,7 @@
 
 - **Proposed, 2026-11-09.** The whole ADR.
 - **Accepted in part, 2026-12-30.** The project owner agreed to deliver #16 in two stages, to accept only the stage 1 parts, and to refuse an action whose audit record cannot be written.
+- **JSON fields approved, 2026-12-30.** The owner approved the contents of the exported file for one person (issue #104).
 
 ## Stages
 
@@ -36,7 +37,7 @@ Issue #16 adds export and deletion. The owner has decided what the product does 
 
   | `event_type` | Outcomes | When |
   |---|---|---|
-  | `export.person` | `issued`, `downloaded`, `refused` | A ticket is created, is redeemed, or is refused at redemption (unknown, expired, already used, wrong user or wrong type) |
+  | `export.person` | `issued`, `downloaded`, `refused` | A ticket is created, is redeemed, or is refused at redemption (unknown, expired, already used, wrong user or wrong type). Stage 1 has one type, so any other type is an invalid request (`422`) and is not recorded; refusals for the wrong type start with stage 2 |
   | `person.deletion` | `started`, `completed`, `failed` | Before the deletion, with the deletion, or after this attempt deleted nothing |
 
 - **If the audit record cannot be written, the action does not happen:**
@@ -53,7 +54,7 @@ Issue #16 adds export and deletion. The owner has decided what the product does 
 
 **Accepted (stage 1), for exporting one person.** The flow is in [account-deletion-and-export-design.md](../account-deletion-and-export-design.md#export-ticket-and-download-flow). In summary: the client asks for an export; the server returns an unguessable ticket in the response **body**; the client redeems it with a second `POST` whose **body** carries the ticket, with its normal bearer token; the server generates the JSON at that moment. The ticket is bound to the user, the export type and the person, expires after two minutes (the initial value), and works once. Only its hash is stored. Nothing is sent by email, and no ticket or token appears in a URL, so none can reach an access log, the browser history or a referrer. Exporting one person needs no additional re-authentication.
 
-The JSON field list is **not** decided here and must be settled before the export is built.
+The JSON fields for one person are approved and listed in [exports-api.md](../exports-api.md#the-file).
 
 **Proposed (stage 2), for the full archive.** The same ticket flow, with recent re-authentication first (decision 4).
 
@@ -92,7 +93,7 @@ Findings and a recommendation are in the design document ([Re-authentication](..
 - Stage 2: a new server secret for account deletion, absent in development and test.
 - Stage 1: the delete-person call changes from `204` to `200` with a small summary (owner-decided).
 - Stage 2: every write route is affected by the pending-deletion check (design document), so it is enforced centrally, not per route.
-- Audit retention, the JSON field list and backup and provider retention stay open.
+- Audit retention, the JSON field list for the full archive and backup and provider retention stay open.
 
 ## Review this decision before
 

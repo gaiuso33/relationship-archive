@@ -3,8 +3,7 @@
 A record that an export or deletion happened, kept for the user it belongs to (issue #100). The
 decision is in [ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decision 1.
 
-**Status.** Deleting a person is recorded (issue #102). The export of one person is not built yet,
-so nothing writes its events.
+**Status.** Deleting a person (issue #102) and exporting a person (issue #104) are recorded.
 
 ## What a record holds
 
@@ -22,7 +21,7 @@ Table `audit_events` (migration `0004`):
 |---|---|---|
 | `export.person` | `issued` | An export ticket was created |
 | | `downloaded` | The server produced the file |
-| | `refused` | A ticket was refused. `person_id` may be missing, because the ticket may be unknown |
+| | `refused` | A ticket was refused. Recorded without a person, because the reason is not looked up |
 | `person.deletion` | `started` | A deletion is about to run |
 | | `completed` | The person was deleted |
 | | `failed` | This attempt deleted nothing: it failed and was undone, or another request deleted the person first |
