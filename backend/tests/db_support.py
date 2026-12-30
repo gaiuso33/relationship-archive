@@ -65,7 +65,10 @@ def reset_schema(connection: Connection) -> None:
 
     Only ever called on the dedicated `*_test` database (see `build_test_engine`).
     """
-    connection.execute(text("drop table if exists notes, people, alembic_version cascade"))
+    connection.execute(
+        text("drop table if exists audit_events, notes, people, alembic_version cascade")
+    )
+    connection.execute(text("drop function if exists audit_events_refuse_update()"))
 
 
 def ensure_head(engine: Engine) -> None:
