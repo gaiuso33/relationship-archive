@@ -215,8 +215,8 @@ This document asks these questions and does not answer them.
   - The final download-ticket lifetime. The owner's preferred initial value is two minutes.
   - How re-authentication is verified by the backend and how recent it must be. Decided: it is required immediately before a full-archive export and full account deletion, and not additionally for individual-person export or deletion. Undecided: the mechanism and the recency window. To be investigated and proposed.
   - The audit retention period. Not chosen.
-  - The initial list of backend-observable security events to audit. To be proposed for review.
-  - The download-ticket generation and download flow. To be proposed for review.
+  - The backend-observable events to audit for re-authentication, full-archive export and account deletion. Proposed in [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) (stage 2). The events for exporting and deleting one person are accepted there (stage 1).
+  - The ticket flow for a full-archive export (ADR-005, stage 2). The flow for exporting one person is accepted there (stage 1).
   (Settled on 2026-11-08 and moved to section 7.2: delivery by ticket, no email, which events are audited, the content rules for audit records, and that sign-in failures that never reach the backend are left to Supabase's logs.)
 - **U3. Deletion details.**
   - Backup retention: how long deleted data persists in backups and how that is documented. Pending #33 (Owner-decided to leave unresolved).
