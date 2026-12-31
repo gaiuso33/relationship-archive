@@ -54,7 +54,7 @@ matching the API's 404.
   unsaved-changes warning when leaving the form.
 - **Time zone** is deliberately not on the form and is never sent, so editing a person cannot
   change it.
-- **Person page.** Details, then notes, then "Delete person". Moving from one person to another
+- **Person page.** Details, then notes, then "Export person", then "Delete person". Moving from one person to another
   starts from a clean screen.
 - **Notes.** Add a note (a plain text box with a character count against the 10,000 limit), and
   read notes newest first, 20 at a time with "Load more notes". The next page starts after the
@@ -62,6 +62,12 @@ matching the API's 404.
   The API returns no total, so "Load more" is offered whenever the last page was full; if that was
   exactly the end, the next click finds nothing and the button disappears. **Editing and deleting
   notes is not offered** (follow-up issue #70).
+- **Export person.** Downloads the person's details and all of their notes as a JSON file
+  ([exports-api.md](exports-api.md)). The text above the button says that the file is private and not
+  protected once saved. The button keeps keyboard focus while the file is prepared, and a second click
+  does nothing. Each attempt asks for a new ticket, so after an error the same button tries again.
+  Leaving the page cancels the export. The page cannot tell whether the browser saved the file, so it
+  only says that the file is ready.
 - **Delete person.** A second, explicit step names the consequence (their notes are deleted too and
   it cannot be undone). Focus moves to "Cancel" when it opens and returns to the opener on cancel.
   Success returns to the list and says how many notes were deleted and what is kept, for example
@@ -90,6 +96,9 @@ put in history. The key is removed once shown.
   kept exactly as typed (no trimming).
 - Note text and every other field is rendered as plain text (never as HTML; `dangerouslySetInnerHTML`
   is banned by lint). Notes keep their line breaks with CSS `white-space: pre-wrap`.
+- **An exported file** is passed to the browser as the server sent it, under a name without the
+  person's name. The ticket is only in a request body and is not kept. The page's own copy of the file
+  is released after ten seconds; the saved file is then the user's to protect.
 - Error messages are fixed text for the kind of failure. Bodies from failed responses are never
   shown, so a response that echoed a note would not display it.
 
@@ -106,13 +115,14 @@ Layout is a single column on a phone and widens from 40rem. This is hand-written
 
 ## Client-side files
 
-- `api/people.ts`, `api/notes.ts`: typed helpers. Responses are shape-checked, so a surprising body
+- `api/people.ts`, `api/notes.ts`, `api/exports.ts`: typed helpers. Responses are shape-checked, so a surprising body
   becomes a safe "unexpected response" rather than breaking a screen. Everything goes through the
   API client's checks (see [frontend-auth.md](frontend-auth.md)): allow-listed paths, configured
   origin, plain integer query values, JSON bodies only for `POST` and `PATCH`, the stale-token
   rule for a `401`, and no automatic retries.
 - `people/validation.ts`, `notes/validation.ts`, `format.ts`: rules and date formatting. Birthdays
   are built and shown in UTC so a time zone can never move them by a day.
+- `saveFile.ts`: hands a file to the browser to save.
 - `pages/`, `components/`, `hooks/`: screens and shared pieces.
 
 ## Checked in a browser
@@ -134,14 +144,14 @@ than a defect but could be tidied later.
   non-breaking space, which the API's printable-character rule refuses). They come back as a field
   error from the API rather than being caught earlier.
 - Search covers names only (owner decision; see the PRD). Whether a name matches regardless of case depends on the database's collation: see [people-api.md](people-api.md#searching-by-name).
-- No birthday views, no reminders, no export, and no AI features (later milestones).
+- No birthday views, no reminders, no export of the whole archive, and no AI features (later milestones).
 - Not tested with a real Supabase project or backend, or in production hosting.
 
 ## Tests
 
-`pages/screens.test.tsx` (list, form, edit, detail, delete, notes, pagination), `pages/search.test.tsx` (search states, validation, errors, overlapping searches, privacy of the text), `journey.test.tsx`
+`pages/screens.test.tsx` (list, form, edit, detail, delete, notes, pagination), `pages/export.test.tsx` (export states, retries, leaving the page, privacy), `pages/search.test.tsx` (search states, validation, errors, overlapping searches, privacy of the text), `journey.test.tsx`
 (sign in → add a person → add a note → see it, and the privacy checks), `components/*.test.tsx`,
-`people/validation.test.ts`, `notes/validation.test.ts`, `format.test.ts`, `api/people.test.ts`
+`people/validation.test.ts`, `notes/validation.test.ts`, `format.test.ts`, `api/people.test.ts`, `api/exports.test.ts`
 (helpers) and `routes.test.tsx` (routes, sign-out, API failures). `src/test/fakeApi.ts` is a small
 in-memory API with synthetic data. Run `npm run test -- --run` in `frontend/`. The date tests are
 worth running under other time zones too, for example

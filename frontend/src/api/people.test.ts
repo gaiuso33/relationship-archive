@@ -30,7 +30,7 @@ const note = { id: "00000000-0000-4000-8000-000000000002", person_id: ID, conten
 
 function stubClient(response: unknown = undefined) {
   const request = vi.fn<(req: JsonRequest) => Promise<unknown>>(async () => response);
-  const client: ApiClient = { request, getJson: vi.fn(), getMe: vi.fn() };
+  const client: ApiClient = { request, requestFile: vi.fn(), getJson: vi.fn(), getMe: vi.fn() };
   return { client, request };
 }
 

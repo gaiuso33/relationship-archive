@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
 
@@ -8,7 +9,7 @@ function required(name: string): string {
   return value;
 }
 
-test("sign in, add a person and a note, see both again, and delete them", async ({ page, request }) => {
+test("sign in, add a person and a note, see both again, export them, and delete them", async ({ page, request }) => {
   const run = randomBytes(4).toString("hex");
   const name = `Synthetic Person ${run}`;
   const note = `Synthetic note ${run}: suggested a trail walk.`;
@@ -50,6 +51,21 @@ test("sign in, add a person and a note, see both again, and delete them", async 
     await expect(page.getByText("March 12, 1990")).toBeVisible();
     await expect(page.getByRole("list", { name: "Interests" })).toContainText("hiking");
     await expect(notes).toContainText(note);
+  });
+
+  await test.step("export the person as a file", async () => {
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export person" }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toMatch(/^relationship-archive-export-\d{4}-\d{2}-\d{2}\.json$/);
+    const file = JSON.parse(await readFile(await download.path(), "utf8")) as unknown;
+    expect(file).toMatchObject({
+      format: "relationship-archive-export",
+      format_version: 1,
+      scope: "person",
+      people: [{ display_name: name, birthday: "1990-03-12", interests: ["hiking"], preferences: [], notes: [{ content: note }] }],
+    });
+    await expect(page.getByText("The file is ready.")).toBeVisible();
   });
 
   await test.step("delete the person and their note", async () => {

@@ -164,6 +164,8 @@ export interface ApiClient {
    * JSON body only where one belongs, and the stale-token rule for a 401. Nothing is retried.
    */
   request(request: JsonRequest): Promise<unknown>;
+  /** The same call and the same checks, for a JSON file: returns its exact bytes, not parsed. */
+  requestFile(request: JsonRequest): Promise<Blob>;
   /** Authenticated `GET` of a `/api/v1/...` path, returning the parsed JSON. */
   getJson(path: string, options?: RequestOptions & { query?: Record<string, number> }): Promise<unknown>;
   getMe(options?: RequestOptions): Promise<MeResponse>;
@@ -183,7 +185,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
   }
 
-  async function requestJson({ method, path, query, body, signal }: JsonRequest): Promise<unknown> {
+  /** Sends one checked call. Returns a successful response, unread, and throws for any other. */
+  async function send({ method, path, query, body, signal }: JsonRequest): Promise<Response> {
     // Everything is checked before anything else: a rejected request never reaches the token
     // provider or `fetch`.
     if (!METHODS.has(method)) throw new ApiError("unexpected");
@@ -230,15 +233,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       throw new ApiError("network");
     }
 
-    if (response.status === 204) return undefined;
-    if (response.ok) {
-      try {
-        return await response.json();
-      } catch {
-        if (signal?.aborted) throw new ApiError("aborted");
-        throw new ApiError("unexpected", { status: response.status });
-      }
-    }
+    if (response.ok) return response;
 
     const details = await readErrorDetails(response);
     const info = { status: response.status, ...details };
@@ -256,8 +251,35 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     throw new ApiError("server", info);
   }
 
+  async function requestJson(request: JsonRequest): Promise<unknown> {
+    const response = await send(request);
+    if (response.status === 204) return undefined;
+    try {
+      return await response.json();
+    } catch {
+      if (request.signal?.aborted) throw new ApiError("aborted");
+      throw new ApiError("unexpected", { status: response.status });
+    }
+  }
+
+  async function requestFile(request: JsonRequest): Promise<Blob> {
+    const response = await send(request);
+    // Anything else, such as a proxy's web page, must not be saved as if it were the file.
+    const type = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+    if (response.status !== 200 || type !== "application/json") {
+      throw new ApiError("unexpected", { status: response.status });
+    }
+    try {
+      return await response.blob();
+    } catch {
+      if (request.signal?.aborted) throw new ApiError("aborted");
+      throw new ApiError("network"); // The connection was lost part of the way through.
+    }
+  }
+
   return {
     request: requestJson,
+    requestFile,
     getJson: (path, options = {}) => requestJson({ method: "GET", path, ...options }),
     async getMe(requestOptions) {
       const body = await requestJson({ method: "GET", path: "/api/v1/me", ...requestOptions });

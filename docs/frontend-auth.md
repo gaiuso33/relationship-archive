@@ -115,6 +115,10 @@ answer returns `undefined`. These checks run for every method, and the rules bel
 `401`, no retries) apply to writes exactly as to reads. A write that fails with a network error is
 reported once and never resent automatically, because the server may already have applied it.
 
+**Files.** `requestFile` makes the same call with the same checks, but returns the exact bytes of a JSON
+file without parsing them. An answer that is not `200` with the type `application/json` is refused, so a
+proxy's error page is never saved as if it were the file.
+
 A `422` carries the API's `fields` (where the problem is and its type, never the submitted value).
 The client keeps only short, well-formed entries (at most 50, each location at most six parts of
 plain names or small whole numbers, each type a short lower-case word), as `ApiError.fields`, so a

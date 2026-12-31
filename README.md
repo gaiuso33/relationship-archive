@@ -10,9 +10,10 @@ A private-by-default application for remembering meaningful details about the pe
 - Add, view, edit and delete people, with an optional birthday, interests and preferences.
 - Search people by name.
 - Add and read notes about a person. The API can also edit and delete notes, but the screens for that are not built ([#70](https://github.com/gaiuso33/relationship-archive/issues/70)).
+- Export one person, with all of their notes, as a JSON file.
 - Each user can reach only their own records; the backend checks this on every request.
 
-The API can export one person as a JSON file, but the screen for it is not built ([#104](https://github.com/gaiuso33/relationship-archive/issues/104)). Full export, account deletion, birthday views and reminders are not built yet.
+Exporting the whole archive, account deletion, birthday views and reminders are not built yet.
 
 ## Stack
 
