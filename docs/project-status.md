@@ -50,4 +50,4 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 ## Next step
 
-Stage 1 of #16 is finished. Stage 2 is waiting for the owner's decisions, listed in the [design document](account-deletion-and-export-design.md#decisions-needed-before-stage-2). The first is a check of how real Supabase tokens show a recent sign-in.
+Stage 1 of #16 is finished. Stage 2 is waiting for the owner's decisions, listed in the [design document](account-deletion-and-export-design.md#decisions-needed-before-stage-2). The first is to run the [sign-in check](authentication.md#checking-how-tokens-show-a-recent-sign-in) against a real, non-production Supabase project.
