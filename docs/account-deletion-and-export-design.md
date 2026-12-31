@@ -1,10 +1,10 @@
 # Design proposal: re-authentication, export tickets and account deletion
 
-**Status: partly accepted. The person deletion summary (issue #102) and the export of one person (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Still proposed (stage 2):** re-authentication, full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
+**Status: partly accepted. The person deletion summary (issue #102) and the export of one person (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Accepted (stage 2), not built:** the re-authentication mechanism (issue #109). **Still proposed (stage 2):** full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
 
 ## Re-authentication
 
-**Owner-decided:** the user re-authenticates immediately before a full-archive export and full account deletion. Individual-person export and deletion need no additional re-authentication. **Not decided:** the mechanism and the recency window.
+**Owner-decided:** the user re-authenticates immediately before a full-archive export and full account deletion. Individual-person export and deletion need no additional re-authentication. **Accepted 2026-12-31, not built yet (issue #109):** the mechanism and the time limits below.
 
 ### Findings (what is and is not established)
 
@@ -13,30 +13,46 @@
 | Does `iat` prove a fresh sign-in? | **No.** It is when that token was issued. Supabase documents it only as "when the token was issued" and says nothing about refresh. A refreshed token is newly issued, so a token can be seconds old while the sign-in is hours old. | Supabase JWT claims reference |
 | Does `amr` carry a time? | Yes. Each entry has a `method` and a numeric `timestamp`. | JWT claims reference |
 | Where does the `amr` timestamp come from? | In Supabase Auth's source it is the claim row's `updated_at`, with one row per session and method; adding the same method to the same session again updates that time. | `internal/models/amr.go` and `sessions.go` in supabase/auth (read, not run) |
-| Does a refresh change the password entry's time? Does a password sign-in always create a new session with a new `session_id`? | **Not established.** The sources I could read do not show the refresh path or the session creation. This must be checked against real tokens (below). | Gap |
+| Does a refresh change the password entry's time? Does a password sign-in always create a new session with a new `session_id`? | **No, and yes.** A refresh kept the session and the password time. A new password sign-in gave a new session and a new password time. | [The check](#the-check-against-real-tokens), 2026-12-31 |
 | Does Supabase's `reauthenticate()` help? | **No.** It sends a one-time code, used for secure password change, and returns no token or claim a backend could check. | Supabase reference |
 | Does the backend see passwords? | It must not. A backend endpoint that takes the password and calls Supabase for the user would put credentials in our logs' reach. Not proposed. | ADR-003 |
 
-So `amr` is promising but its freshness semantics are unproven. Do not rely on `iat`, or on `amr` alone, until they are checked.
+So the password time in `amr` shows when the password was entered, and a refresh does not renew it. `iat` alone proves nothing.
 
-### Proposed mechanism (needs your approval and the check below)
+### Accepted mechanism
 
 1. For a full export or account deletion the frontend asks the user for their password and signs in again with Supabase (`signInWithPassword`). That is a real, verified sign-in, and it produces a new access token.
-2. It sends that token to a new endpoint, `POST /api/v1/reauthentication`. The backend verifies the token as usual, then requires **all** of: the same `sub` as the caller; a `password` entry in `amr` whose `timestamp` is within a short window; an `iat` within the window; and a `session_id` it has never accepted before.
-3. If so, the backend records a **single-use marker** (user, `session_id`, expires in a few minutes) and writes `reauthentication.accepted`. The full export or account deletion consumes the marker, so "immediately before" means once, not "within a window forever".
-4. A replayed token fails the "never seen this session" test. A stolen older token fails the window. A missing marker means `403` with a fixed message and a `reauthentication.refused` audit record.
+2. It sends that token to a new endpoint, `POST /api/v1/reauthentication`. The backend verifies the token as usual, then requires **all** of: the same `sub` as the caller; a `password` entry in `amr` whose `timestamp` is within the last **2 minutes**; an `iat` within the same window; and a `session_id` it has never accepted before.
+3. If so, the backend records a **single-use marker** (user, `session_id`, expires after **5 minutes**) and writes `reauthentication/accepted`. The full export or account deletion consumes the marker, so "immediately before" means once, not "within a window forever".
+4. A replayed token fails the "never seen this session" test. A stolen older token fails the window. Both answer `403` with a fixed message and write `reauthentication/refused`.
 
-The marker is operational state (user, session id, expiry), deleted when used or expired and with the account.
+The marker is operational state, removed after it expires and with the account. What is recorded when an action is asked for without a marker is decided with that action.
 
-### What I need from you to choose the window
+### Proposed additions (need your approval)
 
-Run `python -m app.tools.check_sign_in` on your own machine (issue #107; steps in [authentication.md](authentication.md#checking-how-tokens-show-a-recent-sign-in)). It prints only fixed facts, never a token or claim value. **It has not been run against a real project yet.** It checks what happens when you:
+Planning issue #109 found three gaps in the mechanism above. These are **not approved yet**:
 
-1. sign in with email and password and record: is there a `session_id`, which `amr` methods, and the age of the `password` entry;
-2. wait past a token refresh (or force one) and record whether the `session_id` stayed the same, whether the `password` timestamp stayed the same, and whether `iat` moved;
-3. sign in again and record whether the `session_id` changed.
+| | Gap | Proposal |
+|---|---|---|
+| A | In the first 2 minutes after a normal sign-in, the token the app already holds would pass, so someone who stole it would not need the password | Refuse a token from the same session as the caller's own token |
+| B | A marker made for an export could be used to delete the account | Bind the marker to one purpose |
+| C | If a marker is deleted when used, as first proposed, the same token could be accepted again while its 2 minutes last | Mark it used, and delete it only after it expires |
 
-If the password timestamp survives a refresh and a new sign-in gives a new `session_id`, the mechanism above is sound and a window of 60 to 120 seconds for step 2 and a few minutes for the marker is reasonable. If not, the design needs another way to prove freshness, and I would come back to you. Tests for the backend logic use synthetic tokens and need no Supabase project.
+### The check against real tokens
+
+On 2026-12-31 the owner ran `python -m app.tools.check_sign_in` (issue #107; steps in [authentication.md](authentication.md#checking-how-tokens-show-a-recent-sign-in)) against the non-production Supabase project. The answer was `SUPPORTED`:
+
+| Checked | Result |
+|---|---|
+| The token has a session identifier | yes |
+| The token has exactly one password entry, with a time | yes |
+| The password time is the time of the sign-in | yes |
+| A refresh keeps the same session | yes |
+| A refresh keeps the password time | yes |
+| Signing in again gives a new session | yes |
+| Signing in again gives a new password time | yes |
+
+The token lifetime was 3600 seconds. This describes one project on one day, and Supabase can change its service, so **repeat the check before release** and for any other project. Tests for the backend logic use synthetic tokens and need no Supabase project.
 
 ## Export ticket and download flow
 
@@ -122,7 +138,7 @@ The same call, `DELETE /api/v1/account`, is idempotent. If the owner's state is 
 Nothing in stage 1 is waiting for a decision.
 
 1. Approve or amend the pending-deletion design, including keeping `(owner_id, purge_after)` until earlier tokens expire, and whether to reject tokens with an over-long lifetime.
-2. Run the Supabase freshness check above, then choose the recency window.
-3. Approve the stage 2 parts of ADR-005, including the server-held deletion key and the exact Supabase request (to be checked against Supabase's current documentation).
-4. Confirm the stage 2 audit events.
+2. ~~Run the Supabase freshness check, then choose the recency window.~~ Done on 2026-12-31: 2 minutes for the password, 5 minutes for the marker. The [three additions](#proposed-additions-need-your-approval) still need approval.
+3. Approve the rest of the stage 2 parts of ADR-005, including the server-held deletion key and the exact Supabase request (to be checked against Supabase's current documentation).
+4. Confirm the stage 2 audit events for full export and account deletion. Those for re-authentication are accepted.
 5. Unresolved and left open: audit retention, reminder-settings scope, backup and provider retention (#33).
