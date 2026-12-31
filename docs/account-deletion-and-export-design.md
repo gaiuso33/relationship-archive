@@ -30,7 +30,7 @@ The marker is operational state (user, session id, expiry), deleted when used or
 
 ### What I need from you to choose the window
 
-Run this on your own machine, as you did for `check_token`; I would extend that tool to print only fixed facts and never a token or claim value:
+Run `python -m app.tools.check_sign_in` on your own machine (issue #107; steps in [authentication.md](authentication.md#checking-how-tokens-show-a-recent-sign-in)). It prints only fixed facts, never a token or claim value. **It has not been run against a real project yet.** It checks what happens when you:
 
 1. sign in with email and password and record: is there a `session_id`, which `amr` methods, and the age of the `password` entry;
 2. wait past a token refresh (or force one) and record whether the `session_id` stayed the same, whether the `password` timestamp stayed the same, and whether `iat` moved;

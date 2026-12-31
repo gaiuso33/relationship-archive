@@ -98,3 +98,49 @@ Automated tests use synthetic keys and tokens only. To confirm that your real pr
 6. Revoke the session (sign out) afterwards if you pasted the token anywhere you did not intend.
 
 The tool contacts only your project's public key endpoint.
+
+## Checking how tokens show a recent sign-in
+
+Exporting the whole archive and deleting an account will need proof that the user has just signed in
+again. This check shows whether your project's tokens can give it (issue #107, and
+[the design](account-deletion-and-export-design.md#re-authentication)). It takes about five minutes.
+
+> An access token gives access to that user's archive until it expires. Use a **non-production** project
+> and a **test user**. Paste tokens only into the tool, never into a chat, an issue or a command line.
+
+Set `SUPABASE_URL` as in the section above, start the frontend, and keep a desktop Chrome, Edge or
+Firefox window open with its developer tools on the **Console** tab. This line copies the current access
+token to the clipboard (the browser may first ask you to type `allow pasting`):
+
+```js
+copy(JSON.parse(localStorage[Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k))]).access_token)
+```
+
+From `backend/`, with the virtual environment active, run `python -m app.tools.check_sign_in`. It asks
+for three tokens, with the input hidden:
+
+1. **After signing in.** Sign out of the app if you are signed in, then sign in. Copy the token at once.
+2. **After a refresh.** Wait at least a minute. In the **same** window, run the line below. It marks the
+   stored session as expired and reloads the page, so the Supabase SDK refreshes it. Once the page has
+   loaded, copy the token.
+
+   ```js
+   k = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k)); s = JSON.parse(localStorage[k]); s.expires_at = 1; localStorage[k] = JSON.stringify(s); location.reload()
+   ```
+
+3. **After signing in again.** Open a private window, sign in as the **same** user, and copy the token
+   there. Do not sign out of the first window before this.
+
+If a token is not the right one, the tool says why and asks again, up to three times.
+
+| Last line | Meaning |
+|---|---|
+| `SUPPORTED` | The proposed check can work with this project |
+| `NOT SUPPORTED` | It would not be safe. A line marked `NO` says why |
+| `NOT FINISHED` | Nothing was concluded. Run it again |
+
+The report holds only yes or no answers and the token lifetime, so it is safe to share. Afterwards, sign
+out in both windows and copy something else, so that the token is no longer on the clipboard.
+
+The result describes your project on that day. Supabase can change its service, so repeat the check before
+release.
