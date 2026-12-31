@@ -38,5 +38,5 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow: issues, branch names, 
 - [Architecture](docs/architecture.md) and [decision records](docs/decisions/)
 - [Development guide](docs/development.md)
 - [End-to-end test](docs/end-to-end-tests.md), including what it does not cover
-- API: [people](docs/people-api.md), [notes](docs/notes-api.md) and [exports](docs/exports-api.md)
+- API: [people](docs/people-api.md), [notes](docs/notes-api.md), [exports](docs/exports-api.md) and [re-authentication](docs/reauthentication-api.md)
 - [Security checks](docs/security-checks.md)

@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -207,6 +208,10 @@ def forget_users(engine: Engine) -> None:
     with engine.begin() as connection:
         connection.execute(
             text("delete from people where owner_id in (:a, :b)"), {"a": USER_A, "b": USER_B}
+        )
+        connection.execute(
+            text("delete from reauthentications where owner_id in (:a, :b)"),
+            {"a": USER_A, "b": USER_B},
         )
         # Deleting people through the API records it.
         connection.execute(
@@ -403,3 +408,35 @@ def test_an_export_through_the_real_server_never_logs_its_ticket_or_content(
     assert download in output
     for value in (ticket, person):
         assert value not in output
+
+
+def test_reauthentication_through_the_real_server_never_logs_a_token(
+    project_url: str, log_format: str, tmp_path: Path, clean_database: Engine
+) -> None:
+    url = "/api/v1/reauthentication"
+    current, session_id, now = token(project_url, USER_A), str(uuid.uuid4()), int(time.time())
+    claims = a.valid_claims(
+        iss=f"{project_url}/auth/v1",
+        sub=USER_A,
+        session_id=session_id,
+        amr=[{"method": "password", "timestamp": now}],
+    )
+    new = a.make_token(claims)
+    body = {"access_token": new, "purpose": "archive_export"}
+    with real_server(project_url, log_format, tmp_path, database_url=database_url_for_tests()) as (
+        port,
+        stop_and_read,
+    ):
+        status, _, accepted = call(port, "POST", url, current, body)
+        assert status == 201
+        refused = call(port, "POST", url, current, body)
+        assert_safe_error(*refused, 403)
+        invalid = call(port, "POST", url, current, {**body, "purpose": "synthetic"})
+        assert_safe_error(*invalid, 422)
+        output = stop_and_read()
+
+    assert_clean_output(output, path_logged=False)
+    assert url in output and "reauthentication_refused_already_accepted" in output
+    for printed in (output, accepted, refused[2], invalid[2]):
+        for value in (new, current["Authorization"].split()[1], session_id, USER_A):
+            assert value not in printed

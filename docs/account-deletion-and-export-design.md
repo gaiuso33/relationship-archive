@@ -1,10 +1,10 @@
 # Design proposal: re-authentication, export tickets and account deletion
 
-**Status: partly accepted. The person deletion summary (issue #102) and the export of one person (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Accepted (stage 2), not built:** the re-authentication mechanism (issue #109). **Still proposed (stage 2):** full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
+**Status: partly accepted. The person deletion summary (issue #102) and the export of one person (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Accepted (stage 2):** the re-authentication mechanism, built in the backend (issue #109, [reauthentication-api.md](reauthentication-api.md)). **Still proposed (stage 2):** full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
 
 ## Re-authentication
 
-**Owner-decided:** the user re-authenticates immediately before a full-archive export and full account deletion. Individual-person export and deletion need no additional re-authentication. **Accepted 2026-12-31, not built yet (issue #109):** the mechanism and the time limits below.
+**Owner-decided:** the user re-authenticates immediately before a full-archive export and full account deletion. Individual-person export and deletion need no additional re-authentication. **Accepted 2026-12-31, and built in the backend (issue #109, [reauthentication-api.md](reauthentication-api.md)):** the mechanism and the time limits below.
 
 ### Findings (what is and is not established)
 
@@ -28,11 +28,11 @@ So the password time in `amr` shows when the password was entered, and a refresh
 
 The marker is operational state, removed after it expires and with the account. What is recorded when an action is asked for without a marker is decided with that action.
 
-### Proposed additions (need your approval)
+### Additions
 
-Planning issue #109 found three gaps in the mechanism above. These are **not approved yet**:
+Planning issue #109 found three gaps in the mechanism above. **The owner approved these additions on 2026-12-31:**
 
-| | Gap | Proposal |
+| | Gap | Addition |
 |---|---|---|
 | A | In the first 2 minutes after a normal sign-in, the token the app already holds would pass, so someone who stole it would not need the password | Refuse a token from the same session as the caller's own token |
 | B | A marker made for an export could be used to delete the account | Bind the marker to one purpose |
@@ -138,7 +138,7 @@ The same call, `DELETE /api/v1/account`, is idempotent. If the owner's state is 
 Nothing in stage 1 is waiting for a decision.
 
 1. Approve or amend the pending-deletion design, including keeping `(owner_id, purge_after)` until earlier tokens expire, and whether to reject tokens with an over-long lifetime.
-2. ~~Run the Supabase freshness check, then choose the recency window.~~ Done on 2026-12-31: 2 minutes for the password, 5 minutes for the marker. The [three additions](#proposed-additions-need-your-approval) still need approval.
+2. ~~Run the Supabase freshness check, then choose the recency window.~~ Done on 2026-12-31: 2 minutes for the password, 5 minutes for the marker. The [three additions](#additions) are approved too.
 3. Approve the rest of the stage 2 parts of ADR-005, including the server-held deletion key and the exact Supabase request (to be checked against Supabase's current documentation).
 4. Confirm the stage 2 audit events for full export and account deletion. Those for re-authentication are accepted.
 5. Unresolved and left open: audit retention, reminder-settings scope, backup and provider retention (#33).

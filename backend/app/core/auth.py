@@ -131,6 +131,21 @@ class AuthenticatedUser:
     user_id: UUID
 
 
+@dataclass(frozen=True, slots=True)
+class SignIn:
+    """How the user of a verified token signed in, for re-authentication only (ADR-005, 4).
+
+    A missing or unusable claim is None, and must never count as proof. The times are claims
+    as Supabase wrote them, in seconds: not yet compared with any clock.
+    """
+
+    user_id: UUID
+    session_id: UUID | None
+    issued_at: float | None
+    # When the password was entered. None unless there is exactly one such entry with a time.
+    password_at: float | None
+
+
 class SigningKeyProvider(Protocol):
     def get_key(self, kid: str) -> Any:
         """Return the public key for `kid`, or raise `UnknownKey` or `KeyUnavailable`."""
@@ -567,6 +582,28 @@ def _reason_for(exc: Exception) -> RejectionReason:
     return RejectionReason.INVALID_TOKEN
 
 
+def _number(value: object) -> float | None:
+    return value if isinstance(value, int | float) and not isinstance(value, bool) else None
+
+
+def _session_id(value: object) -> UUID | None:
+    try:
+        session_id = UUID(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+    # Only the canonical form, as for `sub`.
+    return session_id if session_id and str(session_id) == str(value).lower() else None
+
+
+def _password_time(methods: object) -> float | None:
+    entries = [
+        entry
+        for entry in (methods if isinstance(methods, list) else [])
+        if isinstance(entry, dict) and entry.get("method") == "password"
+    ]
+    return _number(entries[0].get("timestamp")) if len(entries) == 1 else None
+
+
 class TokenVerifier:
     def __init__(
         self,
@@ -583,6 +620,19 @@ class TokenVerifier:
 
     def verify(self, token: str) -> AuthenticatedUser:
         """Return the verified user, or raise `AuthenticationFailed` or `KeyUnavailable`."""
+        return self._identity(self._verified_claims(token))
+
+    def verify_sign_in(self, token: str) -> SignIn:
+        """Like `verify`, with the same checks, but also return how the user signed in."""
+        claims = self._verified_claims(token)
+        return SignIn(
+            user_id=self._identity(claims).user_id,
+            session_id=_session_id(claims.get("session_id")),
+            issued_at=_number(claims.get("iat")),
+            password_at=_password_time(claims.get("amr")),
+        )
+
+    def _verified_claims(self, token: str) -> dict[str, Any]:
         if not token or len(token) > MAX_TOKEN_LENGTH:
             raise AuthenticationFailed(RejectionReason.MALFORMED_TOKEN)
         try:
@@ -604,7 +654,7 @@ class TokenVerifier:
             raise AuthenticationFailed(RejectionReason.UNKNOWN_KEY) from None
 
         try:
-            claims = jwt.decode(
+            return jwt.decode(
                 token,
                 key,
                 algorithms=[algorithm],
@@ -615,7 +665,6 @@ class TokenVerifier:
             )
         except Exception as exc:  # noqa: BLE001 - every failure is mapped to a fixed reason
             raise AuthenticationFailed(_reason_for(exc)) from None
-        return self._identity(claims)
 
     @staticmethod
     def _identity(claims: dict[str, Any]) -> AuthenticatedUser:

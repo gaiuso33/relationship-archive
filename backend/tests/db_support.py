@@ -68,7 +68,8 @@ def reset_schema(connection: Connection) -> None:
     connection.execute(
         text(
             "drop table if exists "
-            "export_tickets, audit_events, notes, people, alembic_version cascade"
+            "reauthentications, export_tickets, audit_events, notes, people, "
+            "alembic_version cascade"
         )
     )
     connection.execute(text("drop function if exists audit_events_refuse_update()"))

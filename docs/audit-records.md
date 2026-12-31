@@ -3,7 +3,8 @@
 A record that an export or deletion happened, kept for the user it belongs to (issue #100). The
 decision is in [ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decision 1.
 
-**Status.** Deleting a person (issue #102) and exporting a person (issue #104) are recorded.
+**Status.** Deleting a person (issue #102), exporting a person (issue #104) and re-authentication (issue #109)
+are recorded.
 
 ## What a record holds
 
@@ -25,6 +26,8 @@ Table `audit_events` (migration `0004`):
 | `person.deletion` | `started` | A deletion is about to run |
 | | `completed` | The person was deleted |
 | | `failed` | This attempt deleted nothing: it failed and was undone, or another request deleted the person first |
+| `reauthentication` | `accepted` | A new password sign-in gave permission for one action |
+| | `refused` | A new sign-in was refused. The reason is not recorded |
 
 A `started` with nothing after it means the outcome is unknown: the server stopped, `failed` could not
 be saved, or the connection was lost while the deletion was being saved.
@@ -39,7 +42,8 @@ and they are not written to the logs.
 ## What the database enforces
 
 - Only the pairs above are accepted.
-- `person_id` is required, except for `export.person` with `refused`.
+- `person_id` is required, except for `export.person` with `refused`. It is not allowed for
+  `reauthentication`.
 - An existing record cannot be changed: a trigger refuses every `UPDATE`.
 
 **Deleting records is not blocked by the database.** No application code deletes them. They must be
@@ -68,7 +72,8 @@ session.commit()  # saved before the deletion begins
 
 - **Retention is undecided and nothing removes records automatically.** This must be settled, with
   account deletion, before the application has real users.
-- `alembic downgrade 0003` deletes every audit record.
+- `alembic downgrade 0003` deletes every audit record. `alembic downgrade 0005` deletes those of
+  re-authentication.
 
 ## Tests
 
