@@ -142,5 +142,5 @@ If a token is not the right one, the tool says why and asks again, up to three t
 The report holds only yes or no answers and the token lifetime, so it is safe to share. Afterwards, sign
 out in both windows and copy something else, so that the token is no longer on the clipboard.
 
-The result describes your project on that day. Supabase can change its service, so repeat the check before
+The non-production project answered `SUPPORTED` on 2026-12-31. The result describes your project on that day. Supabase can change its service, so repeat the check before
 release.

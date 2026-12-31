@@ -1,6 +1,6 @@
 # ADR-005: Export Delivery, Audit Records and Account Deletion
 
-- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; everything marked stage 2 is still **Proposed**. Audit records and the person deletion summary (decision 5) are implemented: see [audit-records.md](../audit-records.md) and [people-api.md](../people-api.md). Exporting one person is implemented: see [exports-api.md](../exports-api.md). See [Stages](#stages).
+- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; of stage 2, only re-authentication (decision 4) is accepted, and it is not built yet; the rest is still **Proposed**. Audit records and the person deletion summary (decision 5) are implemented: see [audit-records.md](../audit-records.md) and [people-api.md](../people-api.md). Exporting one person is implemented: see [exports-api.md](../exports-api.md). See [Stages](#stages).
 - **Date:** 2026-11-09
 - **Decision owners:** Project maintainer
 - **Relates to:** [ADR-002](ADR-002-authentication-and-authorization.md) (server-side authorization; privileged credentials stay on the server), [ADR-003](ADR-003-data-and-privacy.md) (export, deletion, no personal content in logs; **not edited**), [ADR-004](ADR-004-token-verification.md) (local token verification), the product requirements (sections 7.2 and 7.4, J10 to J12) and issue #16.
@@ -10,19 +10,20 @@
 - **Proposed, 2026-11-09.** The whole ADR.
 - **Accepted in part, 2026-12-30.** The project owner agreed to deliver #16 in two stages, to accept only the stage 1 parts, and to refuse an action whose audit record cannot be written.
 - **JSON fields approved, 2026-12-30.** The owner approved the contents of the exported file for one person (issue #104).
+- **Re-authentication accepted, 2026-12-31.** The check of real Supabase tokens (issue #107) answered `SUPPORTED`, and the owner approved the mechanism and its time limits (decision 4). It is not built yet (issue #109).
 
 ## Stages
 
 | Stage | Covers | Status |
 |---|---|---|
 | **1** | Audit records for the stage 1 events, exporting one person, and the person deletion summary (decisions 1, 2 and 5, where marked) | **Accepted** |
-| **2** | Re-authentication, full-archive export and account deletion, including the server-held credential and the pending-deletion state (decisions 3 and 4, and the marked parts of 1 and 2) | **Proposed** |
+| **2** | Re-authentication, full-archive export and account deletion, including the server-held credential and the pending-deletion state (decisions 3 and 4, and the marked parts of 1 and 2) | **Accepted:** decision 4 and its audit events. **Proposed:** the rest |
 
 Stage 1 needs no Supabase credential, scheduled job or hosting decision; account deletion needs a credential, and its cleanup depends on hosting. **Issue #16 stays open until both stages are done, and stage 2 must be finished before the application has real users.** The cost of the split is a follow-up change: stage 2 must add its pending-deletion check to the stage 1 routes and remove the stage 1 tables' rows when an account is deleted.
 
 ## Context
 
-Issue #16 adds export and deletion. The owner has decided what the product does (product requirements section 7.2, "Owner-decided"). Three things need a design decision of their own, and ADR-003 is accepted and is not changed here: where audit records live, how an export reaches the user, and how the backend may delete a Supabase identity. A fourth, how the backend knows the user has just re-authenticated, is recorded below as an open question with a recommendation.
+Issue #16 adds export and deletion. The owner has decided what the product does (product requirements section 7.2, "Owner-decided"). Three things need a design decision of their own, and ADR-003 is accepted and is not changed here: where audit records live, how an export reaches the user, and how the backend may delete a Supabase identity. A fourth, how the backend knows the user has just re-authenticated, is decision 4.
 
 ## Decisions
 
@@ -48,7 +49,9 @@ Issue #16 adds export and deletion. The owner has decided what the product does 
 - **Deliberately not recorded:** rejected or invalid tokens (no verified user, and the volume is chosen by whoever sends them; these stay as counted, privacy-safe log events), requests for a person who is missing or belongs to someone else (reported as `404`; recording them is a separate decision), and attempted email addresses.
 - **Retention is Unresolved.** No period is chosen here. Until the owner decides, rows are kept for the life of the account, and the documentation must say so.
 
-**Proposed (stage 2):** the events for re-authentication, full-archive export, account deletion and writes refused while a deletion is pending, and exactly when audit records are removed during an account deletion. The owner has decided that identity-linked audit records are deleted with the account and that only a non-identifying timestamp and outcome remain, in `account_deletions(deleted_at, outcome)`. Stage 2 adds its event pairs in its own migration.
+**Accepted (stage 2), not built yet:** `reauthentication` with the outcomes `accepted` and `refused`, without a person.
+
+**Proposed (stage 2):** the events for full-archive export, account deletion and writes refused while a deletion is pending, and exactly when audit records are removed during an account deletion. The owner has decided that identity-linked audit records are deleted with the account and that only a non-identifying timestamp and outcome remain, in `account_deletions(deleted_at, outcome)`. Stage 2 adds its event pairs in its own migration.
 
 ### 2. Export delivery uses a single-use ticket sent in a request body
 
@@ -67,11 +70,18 @@ The JSON fields for one person are approved and listed in [exports-api.md](../ex
 - Without the key configured, account deletion answers 503 and deletes nothing, so a missing secret can never half-delete an account. Tests use a fake client.
 - **Risk to accept:** the key can administer every user in the project. Supabase does not offer a narrower key for this single call. The mitigations are server-only storage, rotation, and where it is kept in production, which depends on the hosting decision (#33). A separate service holding the key is possible but adds infrastructure and is not proposed.
 
-### 4. Open question: verifying "re-authenticated immediately before"
+### 4. A new password sign-in proves "re-authenticated immediately before"
 
-**Open (stage 2).**
+**Accepted (stage 2), not built yet (issue #109).**
 
-Findings and a recommendation are in the design document ([Re-authentication](../account-deletion-and-export-design.md#re-authentication)). In short, `iat` and `amr` alone are not proof, and Supabase's `reauthenticate()` produces nothing a backend can verify. This ADR does **not** choose the mechanism or the recency window; it needs the owner's check of real Supabase tokens first.
+- The app signs in again directly with Supabase and sends the new access token to the backend. The backend never sees the password.
+- The backend accepts it only if it belongs to the same user, the password was entered within the last **2 minutes**, and that sign-in has not been used for this before.
+- It then gives permission for **one** action, which expires after **5 minutes**.
+- Accepted and refused attempts are both audited.
+
+`iat` alone is not proof, because a refresh issues a new token, and Supabase's `reauthenticate()` produces nothing a backend can verify. The mechanism relies on two behaviours of Supabase that were checked against a real, non-production project on 2026-12-31: a refresh keeps the session and the password time, and a new sign-in changes both. Supabase can change them, so the check must be repeated before release.
+
+The full mechanism, the results and three additions that still need the owner's approval are in the design document ([Re-authentication](../account-deletion-and-export-design.md#re-authentication)).
 
 ### 5. Deleting a person answers with a summary
 
