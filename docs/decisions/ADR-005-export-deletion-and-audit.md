@@ -1,6 +1,6 @@
 # ADR-005: Export Delivery, Audit Records and Account Deletion
 
-- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; of stage 2, only re-authentication (decision 4) is accepted, and it is not built yet; the rest is still **Proposed**. Audit records and the person deletion summary (decision 5) are implemented: see [audit-records.md](../audit-records.md) and [people-api.md](../people-api.md). Exporting one person is implemented: see [exports-api.md](../exports-api.md). See [Stages](#stages).
+- **Status:** **Accepted in part.** The stage 1 parts are accepted on merge of the pull request that adds this split; of stage 2, only re-authentication (decision 4) is accepted, and its backend is implemented: see [reauthentication-api.md](../reauthentication-api.md); the rest is still **Proposed**. Audit records and the person deletion summary (decision 5) are implemented: see [audit-records.md](../audit-records.md) and [people-api.md](../people-api.md). Exporting one person is implemented: see [exports-api.md](../exports-api.md). See [Stages](#stages).
 - **Date:** 2026-11-09
 - **Decision owners:** Project maintainer
 - **Relates to:** [ADR-002](ADR-002-authentication-and-authorization.md) (server-side authorization; privileged credentials stay on the server), [ADR-003](ADR-003-data-and-privacy.md) (export, deletion, no personal content in logs; **not edited**), [ADR-004](ADR-004-token-verification.md) (local token verification), the product requirements (sections 7.2 and 7.4, J10 to J12) and issue #16.
@@ -10,7 +10,7 @@
 - **Proposed, 2026-11-09.** The whole ADR.
 - **Accepted in part, 2026-12-30.** The project owner agreed to deliver #16 in two stages, to accept only the stage 1 parts, and to refuse an action whose audit record cannot be written.
 - **JSON fields approved, 2026-12-30.** The owner approved the contents of the exported file for one person (issue #104).
-- **Re-authentication accepted, 2026-12-31.** The check of real Supabase tokens (issue #107) answered `SUPPORTED`, and the owner approved the mechanism and its time limits (decision 4). It is not built yet (issue #109).
+- **Re-authentication accepted, 2026-12-31.** The check of real Supabase tokens (issue #107) answered `SUPPORTED`, and the owner approved the mechanism, its time limits and then three additions to it (decision 4, issue #109).
 
 ## Stages
 
@@ -49,7 +49,7 @@ Issue #16 adds export and deletion. The owner has decided what the product does 
 - **Deliberately not recorded:** rejected or invalid tokens (no verified user, and the volume is chosen by whoever sends them; these stay as counted, privacy-safe log events), requests for a person who is missing or belongs to someone else (reported as `404`; recording them is a separate decision), and attempted email addresses.
 - **Retention is Unresolved.** No period is chosen here. Until the owner decides, rows are kept for the life of the account, and the documentation must say so.
 
-**Accepted (stage 2), not built yet:** `reauthentication` with the outcomes `accepted` and `refused`, without a person.
+**Accepted (stage 2):** `reauthentication` with the outcomes `accepted` and `refused`, without a person.
 
 **Proposed (stage 2):** the events for full-archive export, account deletion and writes refused while a deletion is pending, and exactly when audit records are removed during an account deletion. The owner has decided that identity-linked audit records are deleted with the account and that only a non-identifying timestamp and outcome remain, in `account_deletions(deleted_at, outcome)`. Stage 2 adds its event pairs in its own migration.
 
@@ -72,16 +72,17 @@ The JSON fields for one person are approved and listed in [exports-api.md](../ex
 
 ### 4. A new password sign-in proves "re-authenticated immediately before"
 
-**Accepted (stage 2), not built yet (issue #109).**
+**Accepted (stage 2).** The backend is implemented (issue #109): see [reauthentication-api.md](../reauthentication-api.md).
 
 - The app signs in again directly with Supabase and sends the new access token to the backend. The backend never sees the password.
 - The backend accepts it only if it belongs to the same user, the password was entered within the last **2 minutes**, and that sign-in has not been used for this before.
-- It then gives permission for **one** action, which expires after **5 minutes**.
+- It refuses a token from the session the request already uses, so a stolen token is not enough just after a normal sign-in.
+- It then gives permission for **one** action with **one** stated purpose, which expires after **5 minutes**. A used permission is kept until then, so that its sign-in cannot be accepted again.
 - Accepted and refused attempts are both audited.
 
 `iat` alone is not proof, because a refresh issues a new token, and Supabase's `reauthenticate()` produces nothing a backend can verify. The mechanism relies on two behaviours of Supabase that were checked against a real, non-production project on 2026-12-31: a refresh keeps the session and the password time, and a new sign-in changes both. Supabase can change them, so the check must be repeated before release.
 
-The full mechanism, the results and three additions that still need the owner's approval are in the design document ([Re-authentication](../account-deletion-and-export-design.md#re-authentication)).
+The full mechanism and the results of the check are in the design document ([Re-authentication](../account-deletion-and-export-design.md#re-authentication)).
 
 ### 5. Deleting a person answers with a summary
 

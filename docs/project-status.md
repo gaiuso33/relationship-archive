@@ -1,6 +1,6 @@
 # Project status
 
-**Last reviewed:** 2026-12-31, against `main` at `4b275c4`
+**Last reviewed:** 2026-12-31, against `main` at `eede8f2`
 **Current milestone:** v0.2.0, Private Archive
 
 This page is a summary. [GitHub Issues](https://github.com/gaiuso33/relationship-archive/issues) are the source of truth for open work.
@@ -28,7 +28,7 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 - [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Exporting or deleting one person, with their notes, already works; full export and account deletion do not exist. The work has two stages ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages)):
   - **Stage 1, built:** audit records ([#100](https://github.com/gaiuso33/relationship-archive/issues/100)), the summary when a person is deleted ([#102](https://github.com/gaiuso33/relationship-archive/issues/102)) and exporting one person ([#104](https://github.com/gaiuso33/relationship-archive/issues/104)).
-  - **Stage 2, re-authentication:** design accepted, not built ([#109](https://github.com/gaiuso33/relationship-archive/issues/109)).
+  - **Stage 2, re-authentication:** built in the backend ([#109](https://github.com/gaiuso33/relationship-archive/issues/109), [reauthentication-api.md](reauthentication-api.md)). Nothing uses it yet; the password prompt comes with the full export.
   - **Stage 2, still proposed:** full-archive export and account deletion. The [planning package, revision 4](../v0.2-planning-package-rev4.md) is a review draft, not approved.
 
 **Open from v0.1**
@@ -51,4 +51,4 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 ## Next step
 
-Stage 1 of #16 is finished. The first piece of stage 2 is re-authentication ([#109](https://github.com/gaiuso33/relationship-archive/issues/109)). The [sign-in check](authentication.md#checking-how-tokens-show-a-recent-sign-in) answered `SUPPORTED` for the non-production Supabase project on 2026-12-31, and the owner accepted the design. Three additions to it need approval before it is built. The other decisions for stage 2 are listed in the [design document](account-deletion-and-export-design.md#decisions-needed-before-stage-2).
+Stage 1 of #16 is finished, and so is the backend for re-authentication. Next is the full export, which needs the owner's approval of the file's contents first. The other decisions for stage 2 are listed in the [design document](account-deletion-and-export-design.md#decisions-needed-before-stage-2).

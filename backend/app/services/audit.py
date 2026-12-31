@@ -24,6 +24,8 @@ class AuditEvent(Enum):
     PERSON_DELETION_STARTED = ("person.deletion", "started")
     PERSON_DELETION_COMPLETED = ("person.deletion", "completed")
     PERSON_DELETION_FAILED = ("person.deletion", "failed")
+    REAUTHENTICATION_ACCEPTED = ("reauthentication", "accepted")
+    REAUTHENTICATION_REFUSED = ("reauthentication", "refused")
 
 
 def record_event(

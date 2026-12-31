@@ -102,8 +102,8 @@ The tool contacts only your project's public key endpoint.
 ## Checking how tokens show a recent sign-in
 
 Exporting the whole archive and deleting an account will need proof that the user has just signed in
-again. This check shows whether your project's tokens can give it (issue #107, and
-[the design](account-deletion-and-export-design.md#re-authentication)). It takes about five minutes.
+again. The backend can check that proof ([reauthentication-api.md](reauthentication-api.md)). This
+tool shows whether your project's tokens can give it (issue #107). It takes about five minutes.
 
 > An access token gives access to that user's archive until it expires. Use a **non-production** project
 > and a **test user**. Paste tokens only into the tool, never into a chat, an issue or a command line.
@@ -142,5 +142,5 @@ If a token is not the right one, the tool says why and asks again, up to three t
 The report holds only yes or no answers and the token lifetime, so it is safe to share. Afterwards, sign
 out in both windows and copy something else, so that the token is no longer on the clipboard.
 
-The non-production project answered `SUPPORTED` on 2026-12-31. The result describes your project on that day. Supabase can change its service, so repeat the check before
-release.
+The non-production project answered `SUPPORTED` on 2026-12-31. The result describes your project on that
+day. Supabase can change its service, so repeat the check before release.
