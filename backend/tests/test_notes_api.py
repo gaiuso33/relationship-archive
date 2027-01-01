@@ -567,9 +567,14 @@ def test_the_service_layer_requires_the_owner_and_the_person_everywhere() -> Non
         "update_note",
         "delete_note",
         "delete_all_notes",
+        "stream_archive",
     }
     for function in functions:
         parameters = list(inspect.signature(function).parameters)
+        if function is notes_service.stream_archive:
+            # The one exception: it exports everything of one owner (issue #112).
+            assert parameters == ["session", "owner_id"]
+            continue
         assert parameters[:3] == ["session", "owner_id", "person_id"], function.__name__
 
 
