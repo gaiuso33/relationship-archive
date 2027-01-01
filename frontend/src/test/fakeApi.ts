@@ -1,5 +1,5 @@
 import type { Note, Person } from "../api/types";
-import { deferred, type Deferred } from "./fakeAuth";
+import { deferred, NEW_TOKEN, type Deferred } from "./fakeAuth";
 
 export const TOKEN = "synthetic-access-token";
 
@@ -35,8 +35,10 @@ export class FakeApi {
   people: Person[] = [];
   notes: Note[] = [];
   calls: Call[] = [];
-  /** Unused export tickets, and the person each one is for. */
-  tickets = new Map<string, string>();
+  /** Unused export tickets, and the person each one is for, or `null` for the whole archive. */
+  tickets = new Map<string, string | null>();
+  /** Unused permissions to export the whole archive. */
+  permissions = 0;
   private overrides: Override[] = [];
   private counter = 0;
   private clock = Date.UTC(2026, 0, 1, 9, 0, 0);
@@ -123,6 +125,7 @@ export class FakeApi {
   private route(call: Call): Response {
     const segments = call.path.split("/").filter(Boolean); // api, v1, people, :id, notes, :noteId
     if (segments[2] === "exports" && call.method === "POST") return this.exports(segments[3], call.body);
+    if (segments[2] === "reauthentication" && call.method === "POST") return this.reauthenticate(call.body);
     if (segments[2] !== "people") return json(404, errorBody("not_found"));
     const [, , , personId, tail] = segments;
 
@@ -155,23 +158,41 @@ export class FakeApi {
     return json(404, errorBody("not_found"));
   }
 
+  private reauthenticate(body: unknown): Response {
+    const b = (body ?? {}) as Record<string, unknown>;
+    if (b.purpose !== "archive_export") return this.invalid("purpose", "enum");
+    if (b.access_token !== NEW_TOKEN) return json(403, errorBody("forbidden"));
+    this.permissions += 1;
+    return json(201, { expires_at: this.stamp() });
+  }
+
   /** A ticket works once. The file is written the way the server does, with spaces and line breaks. */
   private exports(action: string | undefined, body: unknown): Response {
     const b = (body ?? {}) as Record<string, unknown>;
-    if (b.scope !== "person") return this.invalid("scope", "literal_error");
+    if (b.scope !== "person" && b.scope !== "archive") return this.invalid("scope", "literal_error");
+    const archive = b.scope === "archive";
     if (action === undefined) {
-      if (!this.people.some((p) => p.id === b.person_id)) return json(404, errorBody("not_found"));
+      if (archive) {
+        if (this.permissions === 0) return json(403, errorBody("forbidden"));
+        this.permissions -= 1;
+      } else if (!this.people.some((p) => p.id === b.person_id)) return json(404, errorBody("not_found"));
       this.counter += 1;
       const ticket = `synthetic-ticket-${this.counter}-`.padEnd(43, "x");
-      this.tickets.set(ticket, String(b.person_id));
+      this.tickets.set(ticket, archive ? null : String(b.person_id));
       return json(201, { ticket, expires_at: this.stamp() });
     }
     const personId = this.tickets.get(String(b.ticket));
-    const person = this.people.find((p) => p.id === personId);
-    if (action !== "download" || !person) return json(404, errorBody("not_found"));
+    if (action !== "download" || personId === undefined || (personId === null) !== archive) {
+      return json(404, errorBody("not_found"));
+    }
     this.tickets.delete(String(b.ticket));
-    const notes = this.notes.filter((n) => n.person_id === personId).map((n) => ({ content: n.content }));
-    const file = { format: "relationship-archive-export", people: [{ display_name: person.display_name, notes }] };
+    const people = this.people
+      .filter((p) => archive || p.id === personId)
+      .map((p) => ({
+        display_name: p.display_name,
+        notes: this.notes.filter((n) => n.person_id === p.id).map((n) => ({ content: n.content })),
+      }));
+    const file = { format: "relationship-archive-export", scope: b.scope, people };
     return new Response(JSON.stringify(file, null, 2), { status: 200, headers: { "Content-Type": "application/json" } });
   }
 

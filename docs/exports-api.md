@@ -3,9 +3,8 @@
 Exporting one person (issue #104) or the whole archive (issue #112) as a JSON file. The decisions are in
 [ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decisions 1, 2 and 4.
 
-**Status.** Exporting one person has a button on the person's page
-([frontend-screens.md](frontend-screens.md)). Exporting the whole archive works in the API only: its
-screen, with the password prompt, is the second part of #112.
+**Status.** Both are built. Exporting one person is on the person's page, and exporting the whole archive
+is on the "Your data" page ([frontend-screens.md](frontend-screens.md)).
 
 | Call | Body | Success |
 |---|---|---|

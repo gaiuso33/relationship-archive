@@ -27,7 +27,7 @@ export function AppLayout() {
           Relationship Archive
         </Link>
         <nav aria-label="Main">
-          <NavLink to="/people">People</NavLink>
+          <NavLink to="/people">People</NavLink> <NavLink to="/your-data">Your data</NavLink>
         </nav>
         <button type="button" className="secondary" onClick={handleSignOut} disabled={signingOut}>
           Sign out

@@ -1,12 +1,16 @@
 import { vi } from "vitest";
 
-import type { AuthClient, SessionLike } from "../auth/types";
+import type { AuthClient, PasswordCheckClient, SessionLike } from "../auth/types";
 
 export const USER_A = "11111111-1111-4111-8111-111111111111";
 export const USER_B = "22222222-2222-4222-8222-222222222222";
 
+export const EMAIL = "user@example.test";
+export const PASSWORD = "synthetic-password";
+export const NEW_TOKEN = "synthetic-new-sign-in-token";
+
 export function sessionFor(userId: string, token = "synthetic-access-token"): SessionLike {
-  return { access_token: token, user: { id: userId } };
+  return { access_token: token, user: { id: userId, email: EMAIL } };
 }
 
 export interface Deferred<T> {
@@ -87,4 +91,20 @@ export class FakeAuth implements AuthClient {
   emit(event: string, session: SessionLike | null) {
     for (const listener of [...this.listeners]) listener(event, session);
   }
+}
+
+/** The separate client for one password check. It accepts only `EMAIL` with `PASSWORD`. */
+export class FakePasswordCheck implements PasswordCheckClient {
+  /** Answers with this error instead, if set. */
+  error: unknown = null;
+  gate: Deferred<void> | null = null;
+
+  signInWithPassword = vi.fn<AuthClient["signInWithPassword"]>(async ({ email, password }) => {
+    if (this.gate) await this.gate.promise;
+    const error = this.error ?? (email === EMAIL && password === PASSWORD ? null : { status: 400 });
+    return { data: { session: error ? null : sessionFor(USER_A, NEW_TOKEN) }, error };
+  });
+
+  signOut = vi.fn<AuthClient["signOut"]>(async () => ({ error: null }));
+  dispose = vi.fn(async () => {});
 }

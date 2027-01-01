@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { errorBody, FakeApi, TOKEN } from "../test/fakeApi";
+import { NEW_TOKEN } from "../test/fakeAuth";
 import { createApiClient } from "./client";
-import { exportFileName, exportPerson } from "./exports";
+import { allowArchiveExport, archiveFileName, exportArchive, exportFileName, exportPerson } from "./exports";
 
 const ASK = /\/exports$/;
 const DOWNLOAD = /\/exports\/download$/;
@@ -99,6 +100,32 @@ describe("exportPerson", () => {
   });
 });
 
+describe("exportArchive", () => {
+  it("sends the new token only in the body, then uses one ticket for the archive", async () => {
+    const { api, client } = setup();
+    await allowArchiveExport(client, NEW_TOKEN);
+    const file = await exportArchive(client);
+
+    expect(JSON.parse(await file.text())).toMatchObject({ scope: "archive", people: [{ display_name: "Ada Example" }] });
+    const [allow, ask, download] = api.calls;
+    expect(api.calls).toHaveLength(3);
+    const body = { access_token: NEW_TOKEN, purpose: "archive_export" };
+    expect(allow).toMatchObject({ method: "POST", path: "/api/v1/reauthentication", body });
+    expect(ask).toMatchObject({ method: "POST", path: "/api/v1/exports", body: { scope: "archive" } });
+    expect(download).toMatchObject({ path: "/api/v1/exports/download", body: { scope: "archive", ticket: expect.any(String) } });
+    expect(api.calls.every((c) => c.search === "" && c.authorization === `Bearer ${TOKEN}`)).toBe(true);
+  });
+
+  it("is refused without a new sign-in, which does not end the session", async () => {
+    const { api, client, onUnauthorized } = setup();
+    await expect(allowArchiveExport(client, "another-token")).rejects.toMatchObject({ kind: "forbidden" });
+    await expect(exportArchive(client)).rejects.toMatchObject({ kind: "forbidden", status: 403 });
+    expect(api.callsTo("POST", DOWNLOAD)).toHaveLength(0);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
 it("names the file with the UTC date", () => {
+  expect(archiveFileName(new Date("2026-12-30T23:30:00-05:00"))).toBe("relationship-archive-full-export-2026-12-31.json");
   expect(exportFileName(new Date("2026-12-30T23:30:00-05:00"))).toBe("relationship-archive-export-2026-12-31.json");
 });
