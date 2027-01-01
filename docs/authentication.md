@@ -101,8 +101,8 @@ The tool contacts only your project's public key endpoint.
 
 ## Checking how tokens show a recent sign-in
 
-Exporting the whole archive and deleting an account will need proof that the user has just signed in
-again. The backend can check that proof ([reauthentication-api.md](reauthentication-api.md)). This
+Exporting the whole archive needs proof that the user has just signed in again, and deleting an account
+will need it too. The backend can check that proof ([reauthentication-api.md](reauthentication-api.md)). This
 tool shows whether your project's tokens can give it (issue #107). It takes about five minutes.
 
 > An access token gives access to that user's archive until it expires. Use a **non-production** project

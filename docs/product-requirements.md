@@ -211,12 +211,12 @@ This document asks these questions and does not answer them.
 
 - **U1. Milestone mapping.** The repository has milestones v0.4.0 (AI Memory Assistant) and v0.5.0 (Public Profile Discovery) before v0.6.0 (Production Beta), while this PRD puts AI and discovery out of scope for the MVP and includes controlled deployment in it. Which milestone completes the MVP, and are v0.4.0 and v0.5.0 after the MVP?
 - **U2. Export and audit details not covered by the owner's decisions.**
-  - The exact JSON field list and structure. Without identifiers, relationships such as a note belonging to a person must be expressed by structure. Approved for one person on 2026-12-30 (#104, [exports-api.md](exports-api.md#the-file)). Still open for the full archive.
+  - The exact JSON field list and structure. Without identifiers, relationships such as a note belonging to a person must be expressed by structure. Approved for one person on 2026-12-30 (#104) and for the full archive on 2027-01-01 (#112): see [exports-api.md](exports-api.md#the-file). Reminder settings are added when they exist (#22).
   - The final download-ticket lifetime. The owner's preferred initial value is two minutes.
   - How re-authentication is verified by the backend and how recent it must be. Decided: it is required immediately before a full-archive export and full account deletion, and not additionally for individual-person export or deletion. The mechanism and the time limits were decided on 2026-12-31 ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decision 4).
   - The audit retention period. Not chosen.
-  - The backend-observable events to audit for re-authentication, full-archive export and account deletion. Those for re-authentication are accepted (2026-12-31); the others are proposed in [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) (stage 2). The events for exporting and deleting one person are accepted there (stage 1).
-  - The ticket flow for a full-archive export (ADR-005, stage 2). The flow for exporting one person is accepted there (stage 1).
+  - The backend-observable events to audit for re-authentication, full-archive export and account deletion. Those for re-authentication (2026-12-31) and full-archive export (2027-01-01) are accepted; those for account deletion are proposed in [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) (stage 2). The events for exporting and deleting one person are accepted there (stage 1).
+  - The ticket flow. Accepted in ADR-005 for exporting one person (stage 1) and for a full-archive export (stage 2, 2027-01-01).
   (Settled on 2026-11-08 and moved to section 7.2: delivery by ticket, no email, which events are audited, the content rules for audit records, and that sign-in failures that never reach the backend are left to Supabase's logs.)
 - **U3. Deletion details.**
   - Backup retention: how long deleted data persists in backups and how that is documented. Pending #33 (Owner-decided to leave unresolved).
@@ -335,6 +335,7 @@ J1 to J12 cover the user-facing capabilities. E1 and E2 cover the two engineerin
 - An unauthenticated export request is rejected. (Owner-decided)
 - The output is JSON. (Owner-decided)
 - A full export contains every person the user owns, with birthdays, interests, preferences, notes, reminder settings and relevant timestamps. (Owner-decided)
+- A full export holds at most 50 MB. A larger archive is refused with a clear message, and its people can still be exported one at a time. (Owner-decided, 2027-01-01)
 - An individual-person export contains only that person's data. (Owner-decided)
 - User A's full export contains Sample Friend A and Sample Friend B with their data and nothing about Sample Friend C. A request by User A to export Sample Friend C is refused the same way as in J5. (Proposed example)
 - No internal database identifier and no authentication identifier appears in the output. A test checks keys and values. (Owner-decided)
@@ -343,7 +344,8 @@ J1 to J12 cover the user-facing capabilities. E1 and E2 cover the two engineerin
 - The server generates the JSON. The user downloads it in the application with a short-lived, single-use ticket bound to the authenticated user and the export type. Nothing is sent by email or as an attachment, and no reusable secret is placed in a query string. A second use of a ticket, an expired ticket, another user's ticket, or a ticket for the other export type is refused. (Owner-decided, 2026-11-08; the exact flow is Proposed, for owner review; initial expiry two minutes, final value Unresolved: U2)
 - A full-archive export requires re-authentication immediately before it. An individual-person export does not require additional re-authentication. (Owner-decided, 2026-11-08; verification mechanism and time limits Owner-decided, 2026-12-31)
 - Each full and individual export is audited with its type, time and outcome, and an individual export may include the internal person identifier. The audit record contains no personal content. (Owner-decided, 2026-11-08; retention Unresolved: U2)
-- The exact JSON field list and structure, the reminder-settings scope and the final ticket lifetime. (Unresolved: U2, U5)
+- The JSON field list and structure are in [exports-api.md](exports-api.md#the-file). (Owner-decided, 2026-12-30 and 2027-01-01)
+- The reminder-settings scope and the final ticket lifetime. (Unresolved: U2, U5)
 
 ### J11. Delete a person
 *Capability 8.* User A deletes Sample Friend A.
@@ -427,6 +429,7 @@ ADR-003 requires planning "user-accessible export and deletion" and states that 
 | Draft v0.2 | 2026-10-31 | Revised in place for issue #1. Added document conventions, release tags, scope classification, the out-of-scope list, accepted and open decisions, journeys with acceptance criteria, and the reconciliation tables. Recorded the owner's decisions of 2026-10-31. Reworded section 2 for open registration, replaced "search and organize" with search by name, removed custom important dates from the MVP, and replaced the old section 7 list with section 7. |
 | Draft v0.2 (update) | 2026-11-08 | Recorded decisions the owner restated for #16: server-generated JSON delivered by a short-lived single-use ticket, no email, re-authentication for full export and account deletion only, the audit rules, deletion of identity-linked audit records with the account, and the `200 OK` person-deletion summary. Kept the JSON field list, ticket lifetime, re-authentication mechanism and recency, audit retention and the security-event list Unresolved. Still pending owner review. |
 | Draft v0.2 (update) | 2026-12-31 | Recorded the owner's decision on how re-authentication is verified and how recent it must be. |
+| Draft v0.2 (update) | 2027-01-01 | Recorded the owner's decisions on the full-archive export (#112): the contents of its file, the 50 MB limit and its audit events. |
 
 ### Review log for issue #1
 

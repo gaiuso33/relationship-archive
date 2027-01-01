@@ -30,6 +30,9 @@ ALLOWED = {
     ("export.person", "issued"),
     ("export.person", "downloaded"),
     ("export.person", "refused"),
+    ("export.archive", "issued"),
+    ("export.archive", "downloaded"),
+    ("export.archive", "refused"),
     ("person.deletion", "started"),
     ("person.deletion", "completed"),
     ("person.deletion", "failed"),
@@ -37,7 +40,7 @@ ALLOWED = {
     ("reauthentication", "refused"),
 }
 # These concern no person, so they must not name one.
-WITHOUT_PERSON = {pair for pair in ALLOWED if pair[0] == "reauthentication"}
+WITHOUT_PERSON = {pair for pair in ALLOWED if pair[0] in ("export.archive", "reauthentication")}
 
 
 @pytest.fixture
@@ -126,7 +129,8 @@ def test_the_service_and_the_approved_list_agree() -> None:
 
 
 @pytest.mark.parametrize(
-    "event_type", ["export.person", "person.deletion", "reauthentication", "export.archive", ""]
+    "event_type",
+    ["export.person", "person.deletion", "reauthentication", "export.archive", "archive", ""],
 )
 @pytest.mark.parametrize(
     "outcome",
@@ -145,7 +149,7 @@ def test_the_service_and_the_approved_list_agree() -> None:
 def test_the_database_accepts_only_the_approved_pairs(
     rolled_back: Connection, event_type: str, outcome: str
 ) -> None:
-    person = None if event_type == "reauthentication" else uuid.uuid4()
+    person = None if event_type in ("export.archive", "reauthentication") else uuid.uuid4()
     if (event_type, outcome) in ALLOWED:
         add_record(rolled_back, event_type, outcome, person)
         return
@@ -155,7 +159,7 @@ def test_the_database_accepts_only_the_approved_pairs(
 
 
 @pytest.mark.parametrize(("event_type", "outcome"), sorted(ALLOWED))
-def test_only_a_refused_export_and_reauthentication_may_lack_a_person(
+def test_only_some_events_may_lack_a_person(
     rolled_back: Connection, event_type: str, outcome: str
 ) -> None:
     if (event_type, outcome) in WITHOUT_PERSON | {("export.person", "refused")}:
@@ -167,7 +171,7 @@ def test_only_a_refused_export_and_reauthentication_may_lack_a_person(
 
 
 @pytest.mark.parametrize(("event_type", "outcome"), sorted(WITHOUT_PERSON))
-def test_reauthentication_may_not_name_a_person(
+def test_events_about_no_person_may_not_name_one(
     rolled_back: Connection, event_type: str, outcome: str
 ) -> None:
     with pytest.raises(IntegrityError) as caught:
@@ -248,6 +252,62 @@ def test_downgrade_removes_only_the_reauthentication_records(migrated_engine: En
 
         command.upgrade(config, "head")
         add_record(connection, "reauthentication", "refused", None)
+    finally:
+        outer.rollback()
+        connection.close()
+        ensure_head(migrated_engine)
+
+
+def test_downgrade_removes_only_what_belongs_to_the_archive_export(
+    migrated_engine: Engine,
+) -> None:
+    add_ticket = text(
+        "insert into export_tickets "
+        "(token_hash, owner_id, scope, person_id, created_at, expires_at) "
+        "values (sha256(:scope), :owner, convert_from(:scope, 'UTF8'), :person, "
+        "now(), now() + interval '2 minutes')"
+    )
+    connection = migrated_engine.connect()
+    outer = connection.begin()
+    try:
+        connection.execute(text("delete from audit_events"))
+        connection.execute(text("delete from export_tickets"))
+        owner_id, person = uuid.uuid4(), uuid.uuid4()
+        connection.execute(
+            text("insert into people (id, owner_id, display_name) values (:p, :o, 'Synthetic')"),
+            {"p": person, "o": owner_id},
+        )
+        for scope, person_id in ((b"person", person), (b"archive", None)):
+            connection.execute(add_ticket, {"scope": scope, "owner": owner_id, "person": person_id})
+        add_record(connection, "export.archive", "issued", None)
+        kept = {
+            add_record(connection, "reauthentication", "accepted", None),
+            add_record(connection, "export.person", "issued", person),
+        }
+        config = alembic_config(connection)
+
+        command.downgrade(config, "0006")
+
+        assert set(connection.execute(text("select id from audit_events")).scalars()) == kept
+        scopes = text("select scope from export_tickets")
+        assert connection.execute(scopes).scalars().all() == ["person"]
+        for event_type, person_id in (("export.archive", None), ("reauthentication", person)):
+            with pytest.raises(IntegrityError):
+                with connection.begin_nested():
+                    add_record(connection, event_type, "refused", person_id)
+        with pytest.raises(IntegrityError):
+            with connection.begin_nested():
+                connection.execute(
+                    add_ticket, {"scope": b"archive", "owner": owner_id, "person": person}
+                )
+        (column,) = (
+            c for c in inspect(connection).get_columns("export_tickets") if c["name"] == "person_id"
+        )
+        assert column["nullable"] is False
+
+        command.upgrade(config, "head")
+        add_record(connection, "export.archive", "refused", None)
+        connection.execute(add_ticket, {"scope": b"archive", "owner": owner_id, "person": None})
     finally:
         outer.rollback()
         connection.close()

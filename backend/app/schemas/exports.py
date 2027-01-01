@@ -1,7 +1,7 @@
 """Schemas for the exports API and the exported file (docs/exports-api.md).
 
-The file has only the fields listed here. It is approved content (issue #104): adding, removing
-or renaming a field needs the owner's approval and a new `format_version`.
+The file has only the fields listed here. It is approved content (issues #104 and
+#112): adding, removing or renaming a field needs the owner's approval and a new `format_version`.
 """
 
 import uuid
@@ -14,11 +14,20 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 UtcDatetime = Annotated[datetime, AfterValidator(lambda value: value.astimezone(UTC))]
 
 
-class ExportRequest(BaseModel):
+class PersonExportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scope: Literal["person"]
     person_id: uuid.UUID
+
+
+class ArchiveExportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scope: Literal["archive"]
+
+
+ExportRequest = Annotated[PersonExportRequest | ArchiveExportRequest, Field(discriminator="scope")]
 
 
 class ExportTicketResponse(BaseModel):
@@ -31,7 +40,7 @@ class ExportDownload(BaseModel):
 
     # The exact shape of `secrets.token_urlsafe(32)`.
     ticket: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
-    scope: Literal["person"]
+    scope: Literal["person", "archive"]
 
 
 class ExportedNote(BaseModel):
@@ -58,6 +67,6 @@ class ExportFile(BaseModel):
 
     format: Literal["relationship-archive-export"] = "relationship-archive-export"
     format_version: Literal[1] = 1
-    scope: Literal["person"]
+    scope: Literal["person", "archive"]
     exported_at: UtcDatetime
     people: list[ExportedPerson]

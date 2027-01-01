@@ -1,6 +1,6 @@
 # Project status
 
-**Last reviewed:** 2026-12-31, against `main` at `eede8f2`
+**Last reviewed:** 2027-01-01, against `main` at `674584e` plus the backend of [#112](https://github.com/gaiuso33/relationship-archive/issues/112)
 **Current milestone:** v0.2.0, Private Archive
 
 This page is a summary. [GitHub Issues](https://github.com/gaiuso33/relationship-archive/issues) are the source of truth for open work.
@@ -19,17 +19,19 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 | Ownership | A user can reach only their own records; someone else's record looks like a missing one | [people-api.md](people-api.md) |
 | Logging and errors | Allowlisted log fields and fixed error messages, to keep personal content out of logs | [logging-and-errors.md](logging-and-errors.md) |
 | Export of one person | A JSON file from the person's page, through a single-use ticket | [exports-api.md](exports-api.md), [frontend-screens.md](frontend-screens.md) |
-| Audit records | Deleting or exporting a person is recorded, without personal content | [audit-records.md](audit-records.md) |
+| Export of the whole archive | In the API only, after entering the password again; up to 50 MB | [exports-api.md](exports-api.md), [reauthentication-api.md](reauthentication-api.md) |
+| Audit records | Deletions, exports and re-authentication are recorded, without personal content | [audit-records.md](audit-records.md) |
 | CI | Frontend and backend checks, an end-to-end browser test, a secret scan and a dependency audit | [CONTRIBUTING.md](../CONTRIBUTING.md), [security-checks.md](security-checks.md) |
 
 ## What is left
 
 **In v0.2**
 
-- [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Exporting or deleting one person, with their notes, already works; full export and account deletion do not exist. The work has two stages ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages)):
+- [#16](https://github.com/gaiuso33/relationship-archive/issues/16), data export and deletion. Exporting or deleting one person, with their notes, already works; the full export has no screen yet, and account deletion does not exist. The work has two stages ([ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages)):
   - **Stage 1, built:** audit records ([#100](https://github.com/gaiuso33/relationship-archive/issues/100)), the summary when a person is deleted ([#102](https://github.com/gaiuso33/relationship-archive/issues/102)) and exporting one person ([#104](https://github.com/gaiuso33/relationship-archive/issues/104)).
-  - **Stage 2, re-authentication:** built in the backend ([#109](https://github.com/gaiuso33/relationship-archive/issues/109), [reauthentication-api.md](reauthentication-api.md)). Nothing uses it yet; the password prompt comes with the full export.
-  - **Stage 2, still proposed:** full-archive export and account deletion. The [planning package, revision 4](../v0.2-planning-package-rev4.md) is a review draft, not approved.
+  - **Stage 2, re-authentication:** built in the backend ([#109](https://github.com/gaiuso33/relationship-archive/issues/109), [reauthentication-api.md](reauthentication-api.md)). The password prompt comes with the screen of the full export.
+  - **Stage 2, full export:** built in the backend ([#112](https://github.com/gaiuso33/relationship-archive/issues/112)). The "Your data" page is next.
+  - **Stage 2, still proposed:** account deletion. The [planning package, revision 4](../v0.2-planning-package-rev4.md) is a review draft, not approved.
 
 **Open from v0.1**
 
@@ -51,4 +53,4 @@ The core archive works locally: a user can sign in, keep people and notes, and f
 
 ## Next step
 
-Stage 1 of #16 is finished, and so is the backend for re-authentication. Next is the full export, which needs the owner's approval of the file's contents first. The other decisions for stage 2 are listed in the [design document](account-deletion-and-export-design.md#decisions-needed-before-stage-2).
+Stage 1 of #16 is finished, and so is the backend for re-authentication and the full export. Next is the "Your data" page with the password prompt, the second part of [#112](https://github.com/gaiuso33/relationship-archive/issues/112). The decisions still needed for account deletion are listed in the [design document](account-deletion-and-export-design.md#decisions-needed-before-stage-2).
