@@ -22,6 +22,7 @@ first and brought back afterwards.
 | `/people/new` | Add a person. |
 | `/people/:personId` | A person's details, their notes, and deleting them. |
 | `/people/:personId/edit` | Edit a person. |
+| `/your-data` | Download the whole archive. |
 | anything else | "Page not found". |
 
 A `:personId` that is not a UUID can never exist, so it shows "Not found" without any request. A
@@ -68,6 +69,13 @@ matching the API's 404.
   does nothing. Each attempt asks for a new ticket, so after an error the same button tries again.
   Leaving the page cancels the export. The page cannot tell whether the browser saved the file, so it
   only says that the file is ready.
+- **Your data** (issue #112), linked from the header. Downloads everyone with all of their notes as one JSON
+  file, after the user enters their password again
+  ([how that works](frontend-auth.md#checking-the-password-again)). It says first what the file holds and that
+  it is not protected once saved. Progress is shown for checking the password and then for preparing the
+  file. A wrong password, too many attempts and no connection each have their own message, and the user stays
+  signed in. Every attempt needs the password again, also after an error. An archive over the size limit
+  says that people can still be exported one at a time. Leaving the page cancels the download.
 - **Delete person.** A second, explicit step names the consequence (their notes are deleted too and
   it cannot be undone). Focus moves to "Cancel" when it opens and returns to the opener on cancel.
   Success returns to the list and says how many notes were deleted and what is kept, for example
@@ -99,6 +107,8 @@ put in history. The key is removed once shown.
 - **An exported file** is passed to the browser as the server sent it, under a name without the
   person's name. The ticket is only in a request body and is not kept. The page's own copy of the file
   is released after ten seconds; the saved file is then the user's to protect.
+- **The password** on "Your data" goes only to Supabase, never to our API. The field is emptied as soon as the
+  form is sent, and the password is not stored, logged or put in a URL.
 - Error messages are fixed text for the kind of failure. Bodies from failed responses are never
   shown, so a response that echoed a note would not display it.
 
@@ -144,12 +154,12 @@ than a defect but could be tidied later.
   non-breaking space, which the API's printable-character rule refuses). They come back as a field
   error from the API rather than being caught earlier.
 - Search covers names only (owner decision; see the PRD). Whether a name matches regardless of case depends on the database's collation: see [people-api.md](people-api.md#searching-by-name).
-- No birthday views, no reminders, no export of the whole archive, and no AI features (later milestones).
+- No birthday views, no reminders, no account deletion, and no AI features (later milestones).
 - Not tested with a real Supabase project or backend, or in production hosting.
 
 ## Tests
 
-`pages/screens.test.tsx` (list, form, edit, detail, delete, notes, pagination), `pages/export.test.tsx` (export states, retries, leaving the page, privacy), `pages/search.test.tsx` (search states, validation, errors, overlapping searches, privacy of the text), `journey.test.tsx`
+`pages/screens.test.tsx` (list, form, edit, detail, delete, notes, pagination), `pages/export.test.tsx` (export states, retries, leaving the page, privacy), `pages/yourData.test.tsx` (the same for the whole archive, and the password), `pages/search.test.tsx` (search states, validation, errors, overlapping searches, privacy of the text), `journey.test.tsx`
 (sign in → add a person → add a note → see it, and the privacy checks), `components/*.test.tsx`,
 `people/validation.test.ts`, `notes/validation.test.ts`, `format.test.ts`, `api/people.test.ts`, `api/exports.test.ts`
 (helpers) and `routes.test.tsx` (routes, sign-out, API failures). `src/test/fakeApi.ts` is a small

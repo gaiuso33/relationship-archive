@@ -4,8 +4,8 @@ Proof that the user has just entered their password again, needed before exporti
 and before deleting the account (issue #109). The decision is in
 [ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decision 4.
 
-**Status.** The backend is built, and [exporting the whole archive](exports-api.md) requires it. The
-password prompt on the screen is not built yet (issue #112).
+**Status.** Built. [Exporting the whole archive](exports-api.md) requires it, and the "Your data" page asks for
+the password ([frontend-auth.md](frontend-auth.md#checking-the-password-again)).
 
 ## How it works
 

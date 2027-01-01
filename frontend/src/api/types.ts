@@ -8,7 +8,9 @@ export type ApiErrorKind =
   | "session_changed" // 401 for a token that has since been replaced by a newer one
   | "unavailable" // 503: the API cannot verify tokens right now
   | "network" // the request never completed
+  | "forbidden" // 403: something else is needed first; the session itself is fine
   | "not_found" // 404
+  | "too_large" // 413: more data than one file may hold
   | "invalid" // 422 or another 4xx the caller caused
   | "server" // other 5xx
   | "unexpected" // a response we cannot interpret

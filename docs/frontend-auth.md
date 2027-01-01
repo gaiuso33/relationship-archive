@@ -89,9 +89,27 @@ any.
     not have been revoked at Supabase, so on a device you do not control, sign in and out again
     when you are back online (or revoke sessions from your Supabase account);
   - a session is still stored: the user stays signed in and is told "We could not sign you out".
+- **Checking the password again.** See [below](#checking-the-password-again).
 - **Session refresh and expiry.** The SDK refreshes the access token before it expires. If the
   session ends without the user asking (refresh failure, or sign-out in another tab) the user is
   returned to sign-in with "Your session has ended".
+
+## Checking the password again
+
+Downloading the whole archive needs the password again (`confirmPassword` in `auth/AuthProvider.tsx`, issue #112):
+
+1. A second Supabase client is made for this one check (`createPasswordCheckClient` in `auth/supabase.ts`). It
+   keeps its session in memory only, does not refresh it and does not tell other tabs about it.
+2. It signs in with the address of the current session and the password the user typed. The password goes to
+   Supabase and nowhere else.
+3. The new access token goes to our API in a request body
+   ([reauthentication-api.md](reauthentication-api.md)), which gives permission for one export.
+4. The second sign-in is ended at Supabase, also when something failed. If that request cannot be sent, the
+   session is left to end by itself at Supabase, but nothing on the device can use it.
+
+The normal session, its stored tokens and other tabs are not touched. A wrong password does not sign the user
+out. If a Supabase project allows only **one session per user**, the second sign-in would end the normal one, so
+leave that setting off.
 
 ## The API client
 
@@ -130,7 +148,7 @@ form can mark the right input. Anything else in the body is discarded.
 | No session | The API is not called; treated like a `401`. |
 | `503` | "Temporarily unavailable" with a retry button. The user stays signed in. |
 | Network failure | A connectivity message. The user stays signed in. |
-| `404`, other `4xx`, other `5xx`, odd responses | A fixed message for each. |
+| `403`, `404`, `413`, other `4xx`, other `5xx`, odd responses | A fixed message for each. The user stays signed in. |
 
 Messages are fixed text. Nothing from a response body or an SDK error is shown or logged, except
 the API's `request_id` (shown as a reference for support) if it has the expected shape.
@@ -161,6 +179,6 @@ still be accepted until it expires (about an hour by default). This was accepted
 ## Tests
 
 `frontend/src` (Vitest and React Testing Library, role-based queries): `config.test.ts`,
-`auth/*.test.ts(x)`, `api/client.test.ts`, `routes.test.tsx` (routes, sign-out from the app layout, API failures) and `bundle.test.ts`; the screens have their own tests, listed in [frontend-screens.md](frontend-screens.md). They use a fake
+`auth/*.test.ts(x)` (`supabase.test.ts` runs the real SDK with a fake network), `api/client.test.ts`, `routes.test.tsx` (routes, sign-out from the app layout, API failures) and `bundle.test.ts`; the screens have their own tests, listed in [frontend-screens.md](frontend-screens.md). They use a fake
 Supabase client (`src/test/fakeAuth.ts`), synthetic users and tokens, and no network. Run
 `npm run test -- --run` in `frontend/`.

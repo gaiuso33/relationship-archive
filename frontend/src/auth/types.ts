@@ -1,7 +1,7 @@
 /** The part of a Supabase session this application reads. Real sessions satisfy it structurally. */
 export interface SessionLike {
   access_token: string;
-  user: { id: string };
+  user: { id: string; email?: string };
 }
 
 /**
@@ -18,6 +18,14 @@ export interface AuthClient {
     password: string;
   }): Promise<{ data: { session: SessionLike | null }; error: unknown }>;
   signOut(options?: { scope?: "local" | "global" | "others" }): Promise<{ error: unknown }>;
+}
+
+/**
+ * A separate, short-lived client for checking the password of a user who is already signed in. Its
+ * session is never stored and has nothing to do with the user's normal one.
+ */
+export interface PasswordCheckClient extends Pick<AuthClient, "signInWithPassword" | "signOut"> {
+  dispose(): Promise<void>;
 }
 
 /**
@@ -48,6 +56,12 @@ export interface AuthContextValue {
   state: AuthState;
   /** Signs in with email and password. Never throws, and never reports which part was wrong. */
   signIn(email: string, password: string): Promise<SignInResult>;
+  /**
+   * Checks the password of the signed-in user with a second, temporary sign-in, and gives its
+   * access token to `withToken`. That sign-in is ended afterwards, whatever happens, and the user's
+   * normal session is not touched. Rejects only with what `withToken` throws.
+   */
+  confirmPassword(password: string, withToken: (accessToken: string) => Promise<void>): Promise<SignInResult>;
   /** Ends the session on this device, and at the service when it can be reached. */
   signOut(): Promise<SignOutResult>;
   /** Called when the API says the session is not valid: ends it locally. Never retries. */

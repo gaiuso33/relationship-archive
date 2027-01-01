@@ -5,8 +5,8 @@ import type { AddressInfo } from "node:net";
 /**
  * A local stand-in for Supabase Auth, for the end-to-end test only (issue #17).
  *
- * It implements just two things: the password sign-in the Supabase SDK calls, and the public
- * signing keys (JWKS) the backend fetches. The key pair and the user are generated per run and the
+ * It implements just three things: the password sign-in and the sign-out the Supabase SDK calls, and
+ * the public signing keys (JWKS) the backend fetches. The key pair and the user are generated per run and the
  * private key stays in this process's memory. Token contents follow Supabase's documentation, not
  * a real token, so passing against this stub says nothing about the live service.
  */
@@ -45,6 +45,8 @@ export async function startAuthStub(frontendOrigin: string): Promise<AuthStub> {
   const issuedTokens: string[] = [];
   let origin = "";
   let jwksRequests = 0;
+  let signIns = 0;
+  const signedOut: string[] = [];
 
   function issueSession() {
     const now = Math.floor(Date.now() / 1000);
@@ -114,10 +116,19 @@ export async function startAuthStub(frontendOrigin: string): Promise<AuthStub> {
       if (body.email !== email || body.password !== password) {
         return reply(400, { code: "invalid_credentials", message: "Invalid login credentials" });
       }
+      signIns += 1;
       return reply(200, issueSession());
     }
-    // For the test only: shows that the backend really did fetch the keys from here.
-    if (route === "GET /e2e/stats") return reply(200, { jwksRequests });
+    if (route === "POST /auth/v1/logout?scope=local") {
+      const token = request.headers.authorization?.replace(/^Bearer /, "") ?? "";
+      if (!issuedTokens.includes(token)) return reply(401, { code: "bad_jwt", message: "Invalid token" });
+      // Which sign-in it was, counted from 1. Each one issues an access and a refresh token.
+      signedOut.push(`sign-in ${issuedTokens.indexOf(token) / 2 + 1}`);
+      return reply(204);
+    }
+    // For the test only: shows that the backend really did fetch the keys from here, and which
+    // sign-ins were ended.
+    if (route === "GET /e2e/stats") return reply(200, { jwksRequests, signIns, signedOut });
     return reply(404, { code: "not_found", message: "Not implemented by the end-to-end stub" });
   }
 

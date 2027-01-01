@@ -172,7 +172,9 @@ describe("api client", () => {
   });
 
   it.each([
+    [403, "forbidden"],
     [404, "not_found"],
+    [413, "too_large"],
     [422, "invalid"],
     [429, "invalid"],
     [500, "server"],

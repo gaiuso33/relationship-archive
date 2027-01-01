@@ -6,7 +6,9 @@ const MESSAGES: Record<ApiErrorKind, string> = {
   session_changed: "Your session was just refreshed. Please try again.",
   unavailable: "The service is temporarily unavailable. Please try again in a moment.",
   network: "We could not reach the service. Check your connection and try again.",
+  forbidden: "That was not allowed.",
   not_found: "That could not be found.",
+  too_large: "There is too much data for one file.",
   invalid: "The request was not accepted.",
   server: "Something went wrong on our side. Please try again.",
   unexpected: "The service sent an unexpected response.",
@@ -246,6 +248,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       throw new ApiError("unauthorized", info);
     }
     if (response.status === 503) throw new ApiError("unavailable", info);
+    if (response.status === 403) throw new ApiError("forbidden", info);
+    if (response.status === 413) throw new ApiError("too_large", info);
     if (response.status === 404) throw new ApiError("not_found", info);
     if (response.status >= 400 && response.status < 500) throw new ApiError("invalid", info);
     throw new ApiError("server", info);

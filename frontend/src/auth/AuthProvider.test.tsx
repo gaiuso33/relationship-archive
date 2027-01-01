@@ -1,8 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { useEffect } from "react";
+import { describe, expect, it, vi } from "vitest";
 
-import { deferred, FakeAuth, sessionFor, USER_A, USER_B } from "../test/fakeAuth";
+import { deferred, EMAIL, FakeAuth, FakePasswordCheck, NEW_TOKEN, PASSWORD, sessionFor, USER_A, USER_B } from "../test/fakeAuth";
 import { AuthProvider } from "./AuthProvider";
+import type { AuthContextValue } from "./types";
 import { useAuth } from "./useAuth";
 
 function Probe() {
@@ -29,7 +31,7 @@ const status = () => screen.getByTestId("status").textContent;
 
 function mount(auth: FakeAuth) {
   return render(
-    <AuthProvider auth={auth}>
+    <AuthProvider auth={auth} createPasswordCheck={() => new FakePasswordCheck()}>
       <Probe />
     </AuthProvider>,
   );
@@ -228,5 +230,76 @@ describe("AuthProvider", () => {
     view.unmount();
     expect(auth.unsubscribed).toBe(1);
     expect(auth.listeners.size).toBe(0);
+  });
+});
+
+describe("confirmPassword", () => {
+  function setup(auth = new FakeAuth(sessionFor(USER_A))) {
+    const check = new FakePasswordCheck();
+    let value!: AuthContextValue;
+    function Grab() {
+      const current = useAuth();
+      useEffect(() => {
+        value = current;
+      });
+      return <p data-testid="status">{current.state.status}</p>;
+    }
+    render(
+      <AuthProvider auth={auth} createPasswordCheck={() => check}>
+        <Grab />
+      </AuthProvider>,
+    );
+    return { auth, check, confirm: (password: string, use = vi.fn(async () => {})) => value.confirmPassword(password, use) };
+  }
+
+  it("signs in separately, gives the token away once, ends that sign-in and keeps the normal session", async () => {
+    const { auth, check, confirm } = setup();
+    await waitFor(() => expect(status()).toBe("signedIn"));
+    const use = vi.fn(async () => expect(check.signOut).not.toHaveBeenCalled());
+    expect(await confirm(PASSWORD, use)).toEqual({ ok: true });
+    expect(use).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN);
+    expect(check.signInWithPassword).toHaveBeenCalledExactlyOnceWith({ email: EMAIL, password: PASSWORD });
+    await waitFor(() => expect(check.dispose).toHaveBeenCalledTimes(1));
+    expect(check.signOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(auth.session).toEqual(sessionFor(USER_A));
+    expect(status()).toBe("signedIn");
+  });
+
+  it.each([
+    [{ status: 400 }, "rejected"],
+    [{ status: 429 }, "rate_limited"],
+    [{ name: "AuthRetryableFetchError", status: 0 }, "unavailable"],
+  ])("reports %j as %s and uses no token", async (error, reason) => {
+    const { check, confirm } = setup();
+    check.error = error;
+    const use = vi.fn(async () => {});
+    expect(await confirm(PASSWORD, use)).toEqual({ ok: false, reason });
+    expect(use).not.toHaveBeenCalled();
+    await waitFor(() => expect(check.dispose).toHaveBeenCalledTimes(1));
+  });
+
+  it("treats a sign-in without a session or an unexpected failure as not confirmed", async () => {
+    const { check, confirm } = setup();
+    check.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: null });
+    expect(await confirm(PASSWORD)).toEqual({ ok: false, reason: "rejected" });
+    check.signInWithPassword.mockRejectedValueOnce(new Error("boom"));
+    expect(await confirm(PASSWORD)).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("does not try without the user's email address", async () => {
+    const { check, confirm } = setup(new FakeAuth({ access_token: "t", user: { id: USER_A } }));
+    expect(await confirm(PASSWORD)).toEqual({ ok: false, reason: "unavailable" });
+    expect(check.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("ends the temporary sign-in and passes the error on when using the token fails", async () => {
+    const { check, confirm } = setup();
+    check.signOut.mockRejectedValueOnce(new Error("offline"));
+    const use = vi.fn(async () => Promise.reject(new Error("refused")));
+    await expect(confirm(PASSWORD, use)).rejects.toThrow("refused");
+    await waitFor(() => expect(check.dispose).toHaveBeenCalledTimes(1));
+    expect(check.signOut).toHaveBeenCalledTimes(1);
   });
 });

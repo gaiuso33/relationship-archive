@@ -2,7 +2,8 @@
 
 One Playwright test (issue #17) drives the core journey in a real browser: a signed-out visitor is
 sent to sign in, signs in, adds a person, adds a note, reloads the page, opens the person again
-from the list, exports them and checks the file, and deletes them.
+from the list, exports them and checks the file, downloads the whole archive after entering the password
+again, and deletes them.
 
 > **The live Supabase service is not tested.** Sign-in goes to a small local stand-in. A passing run
 > says nothing about real accounts and password checks, token refresh, sign-out at Supabase, email
@@ -17,9 +18,26 @@ from the list, exports them and checks the file, and deletes them.
 | Frontend | **Real.** The production build, with the real Supabase SDK, in headless Chromium. It is served by `vite preview`, which forwards `/api` to the backend. |
 | Backend | **Real.** The unmodified `app.main:app` in uvicorn, including token verification (ADR-004). |
 | Database | **Real.** PostgreSQL with the real migrations, in a new database made for the run. |
-| Supabase Auth | **Stand-in** (`frontend/e2e/support/authStub.ts`). It answers the password sign-in and publishes the public signing key. The backend accepts its plain `http` loopback address only outside production. |
+| Supabase Auth | **Stand-in** (`frontend/e2e/support/authStub.ts`). It answers the password sign-in and sign-out, and publishes the public signing key. The backend accepts its plain `http` loopback address only outside production. |
 
 Production hosting, CORS and other browsers are not covered either.
+
+## Trying the full export by hand
+
+Do this once before release, and after changing the Supabase SDK or project settings. Use a
+**non-production** project, a **test user** and synthetic data, with the backend and frontend running
+([development.md](development.md)) and the database migrated (`alembic upgrade head`).
+
+1. Sign in, add two people and a note for each.
+2. Open "Your data", enter a **wrong** password and press "Download my archive". It says the password could not be
+   confirmed, and you are still signed in.
+3. Enter the right password. The file downloads, and holds both people and their notes.
+4. Reload the page and open "People". You are still signed in.
+5. In the Supabase dashboard, look at the user's sessions if your plan shows them: the second sign-in is gone.
+6. Delete the downloaded file and the synthetic people.
+
+If the right password is refused with "We could not confirm that you have just entered your password", look for
+`reauthentication_refused_...` in the backend's log: it names the reason.
 
 ## Running it
 

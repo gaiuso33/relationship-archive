@@ -3,13 +3,13 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import App from "./App";
-import { FakeAuth } from "./test/fakeAuth";
+import { FakeAuth, FakePasswordCheck } from "./test/fakeAuth";
 
 describe("App", () => {
   it("sends a signed-out visitor to the sign-in screen", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
-        <App auth={new FakeAuth()} apiBaseUrl="https://api.example.test" />
+        <App auth={new FakeAuth()} createPasswordCheck={() => new FakePasswordCheck()} apiBaseUrl="https://api.example.test" />
       </MemoryRouter>,
     );
 

@@ -9,7 +9,7 @@ function required(name: string): string {
   return value;
 }
 
-test("sign in, add a person and a note, see both again, export them, and delete them", async ({ page, request }) => {
+test("sign in, add a person and a note, see both again, export them and the whole archive, and delete them", async ({ page, request }) => {
   const run = randomBytes(4).toString("hex");
   const name = `Synthetic Person ${run}`;
   const note = `Synthetic note ${run}: suggested a trail walk.`;
@@ -66,6 +66,41 @@ test("sign in, add a person and a note, see both again, export them, and delete 
       people: [{ display_name: name, birthday: "1990-03-12", interests: ["hiking"], preferences: [], notes: [{ content: note }] }],
     });
     await expect(page.getByText("The file is ready.")).toBeVisible();
+  });
+
+  await test.step("download the whole archive after entering the password again", async () => {
+    // Only ever compared as true or false, so that a failure cannot print the session.
+    const storedSession = () => page.evaluate<string>("JSON.stringify({ ...localStorage })");
+    await page.getByRole("link", { name: "Your data" }).click();
+    const before = await storedSession();
+    expect(before.includes("access_token")).toBe(true);
+    await page.getByLabel("Password").fill("not the password");
+    await page.getByRole("button", { name: "Download my archive" }).click();
+    await expect(page.getByRole("alert")).toContainText("We could not confirm your password.");
+
+    const downloading = page.waitForEvent("download");
+    await page.getByLabel("Password").fill(required("E2E_PASSWORD"));
+    await page.keyboard.press("Enter");
+    const download = await downloading;
+    expect(download.suggestedFilename()).toMatch(/^relationship-archive-full-export-\d{4}-\d{2}-\d{2}\.json$/);
+    const file = JSON.parse(await readFile(await download.path(), "utf8")) as unknown;
+    expect(file).toMatchObject({
+      format: "relationship-archive-export",
+      format_version: 1,
+      scope: "archive",
+      people: [{ display_name: name, interests: ["hiking"], notes: [{ content: note }] }],
+    });
+    await expect(page.getByText("The file is ready.")).toBeVisible();
+    await expect(page.getByLabel("Password")).toHaveValue("");
+
+    // The second sign-in was ended, and the first one is still the one in use.
+    await expect
+      .poll(async () => (await request.get(`${required("E2E_AUTH_URL")}/e2e/stats`)).json())
+      .toMatchObject({ signIns: 2, signedOut: ["sign-in 2"] });
+    expect((await storedSession()) === before).toBe(true);
+    await page.getByRole("link", { name: "People" }).click();
+    await page.getByRole("list", { name: "People" }).getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
   });
 
   await test.step("delete the person and their note", async () => {

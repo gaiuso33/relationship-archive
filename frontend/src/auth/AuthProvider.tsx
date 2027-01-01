@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AuthContext } from "./authContext";
-import type { AuthClient, AuthContextValue, AuthState, SessionLike, SignInResult, SignOutResult } from "./types";
+import type { AuthClient, AuthContextValue, AuthState, PasswordCheckClient, SessionLike, SignInResult, SignOutResult } from "./types";
 
 /**
  * Works out the next state from the session the SDK reports. Returns the same object when nothing
@@ -30,7 +30,15 @@ function classifySignInError(error: unknown): "rejected" | "rate_limited" | "una
   return "rejected";
 }
 
-export function AuthProvider({ auth, children }: { auth: AuthClient; children: ReactNode }) {
+export function AuthProvider({
+  auth,
+  createPasswordCheck,
+  children,
+}: {
+  auth: AuthClient;
+  createPasswordCheck: () => PasswordCheckClient;
+  children: ReactNode;
+}) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
   const userInitiated = useRef(false);
 
@@ -84,6 +92,43 @@ export function AuthProvider({ auth, children }: { auth: AuthClient; children: R
     [auth],
   );
 
+  const confirmPassword = useCallback(
+    async (password: string, withToken: (accessToken: string) => Promise<void>): Promise<SignInResult> => {
+      let email: string | undefined;
+      try {
+        // Read when needed: the email address is not kept in the state that screens can see.
+        email = (await auth.getSession()).data.session?.user.email;
+      } catch {
+        // Handled below, like a session without an address.
+      }
+      if (!email) return { ok: false, reason: "unavailable" };
+
+      const check = createPasswordCheck();
+      try {
+        let accessToken: string;
+        try {
+          const { data, error } = await check.signInWithPassword({ email, password });
+          if (error) return { ok: false, reason: classifySignInError(error) };
+          if (!data.session) return { ok: false, reason: "rejected" };
+          accessToken = data.session.access_token;
+        } catch {
+          return { ok: false, reason: "unavailable" };
+        }
+        await withToken(accessToken);
+        return { ok: true };
+      } finally {
+        // Not awaited: the user need not wait for it, and a failure is not theirs to solve. The
+        // session is only in memory, so nothing on this device can use it afterwards.
+        void Promise.resolve()
+          .then(() => check.signOut({ scope: "local" }))
+          .catch(() => undefined)
+          .then(() => check.dispose())
+          .catch(() => undefined);
+      }
+    },
+    [auth, createPasswordCheck],
+  );
+
   const signOut = useCallback(async (): Promise<SignOutResult> => {
     userInitiated.current = true;
     try {
@@ -127,8 +172,8 @@ export function AuthProvider({ auth, children }: { auth: AuthClient; children: R
   }, [auth]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ state, signIn, signOut, expireSession, getAccessToken }),
-    [state, signIn, signOut, expireSession, getAccessToken],
+    () => ({ state, signIn, confirmPassword, signOut, expireSession, getAccessToken }),
+    [state, signIn, confirmPassword, signOut, expireSession, getAccessToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
