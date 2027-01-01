@@ -13,7 +13,7 @@ A private-by-default application for remembering meaningful details about the pe
 - Export one person, with all of their notes, as a JSON file.
 - Each user can reach only their own records; the backend checks this on every request.
 
-Exporting the whole archive, account deletion, birthday views and reminders are not built yet.
+Exporting the whole archive works in the API, but its screen is not built yet ([#112](https://github.com/gaiuso33/relationship-archive/issues/112)). Account deletion, birthday views and reminders are not built.
 
 ## Stack
 

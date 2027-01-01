@@ -3,8 +3,8 @@
 A record that an export or deletion happened, kept for the user it belongs to (issue #100). The
 decision is in [ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decision 1.
 
-**Status.** Deleting a person (issue #102), exporting a person (issue #104) and re-authentication (issue #109)
-are recorded.
+**Status.** Deleting a person (issue #102), exporting a person (issue #104) or the whole archive
+(issue #112), and re-authentication (issue #109) are recorded.
 
 ## What a record holds
 
@@ -23,6 +23,9 @@ Table `audit_events` (migration `0004`):
 | `export.person` | `issued` | An export ticket was created |
 | | `downloaded` | The server produced the file |
 | | `refused` | A ticket was refused. Recorded without a person, because the reason is not looked up |
+| `export.archive` | `issued` | A ticket for the whole archive was created |
+| | `downloaded` | The server produced the file |
+| | `refused` | There was no permission, a ticket was refused, or the archive was too large. The reason is not recorded |
 | `person.deletion` | `started` | A deletion is about to run |
 | | `completed` | The person was deleted |
 | | `failed` | This attempt deleted nothing: it failed and was undone, or another request deleted the person first |
@@ -43,7 +46,7 @@ and they are not written to the logs.
 
 - Only the pairs above are accepted.
 - `person_id` is required, except for `export.person` with `refused`. It is not allowed for
-  `reauthentication`.
+  `export.archive` and `reauthentication`.
 - An existing record cannot be changed: a trigger refuses every `UPDATE`.
 
 **Deleting records is not blocked by the database.** No application code deletes them. They must be
@@ -73,7 +76,7 @@ session.commit()  # saved before the deletion begins
 - **Retention is undecided and nothing removes records automatically.** This must be settled, with
   account deletion, before the application has real users.
 - `alembic downgrade 0003` deletes every audit record. `alembic downgrade 0005` deletes those of
-  re-authentication.
+  re-authentication, and `alembic downgrade 0006` those of full exports.
 
 ## Tests
 

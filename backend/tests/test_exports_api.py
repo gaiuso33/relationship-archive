@@ -328,12 +328,14 @@ def test_every_unusable_ticket_gets_the_same_answer_and_is_recorded(
 @pytest.mark.parametrize(
     ("path", "body"),
     [
-        (EXPORTS, {"scope": "archive"}),
+        (EXPORTS, {"scope": "synthetic"}),
+        (EXPORTS, {}),
         (EXPORTS, {"scope": "archive", "person_id": str(uuid.uuid4())}),
         (EXPORTS, {"scope": "person"}),
         (EXPORTS, {"scope": "person", "person_id": "x"}),
         (EXPORTS, {"scope": "person", "person_id": str(uuid.uuid4()), "owner_id": "x"}),
-        (DOWNLOAD, {"scope": "archive", "ticket": UNKNOWN_TICKET}),
+        (DOWNLOAD, {"scope": "synthetic", "ticket": UNKNOWN_TICKET}),
+        (DOWNLOAD, {"scope": "archive", "ticket": "x"}),
         (DOWNLOAD, {"ticket": UNKNOWN_TICKET}),
         (DOWNLOAD, {"scope": "person", "ticket": ""}),
         (DOWNLOAD, {"scope": "person", "ticket": UNKNOWN_TICKET + "\n"}),
@@ -631,6 +633,9 @@ def test_asking_does_not_wait_for_a_download_in_progress(
     [
         ({}, None),
         ({"scope": "archive"}, "23514"),
+        ({"scope": "archive", "person_id": None}, None),
+        ({"person_id": None}, "23514"),
+        ({"scope": "synthetic"}, "23514"),
         ({"token_hash": b"short"}, "23514"),
         ({"expires_at": WRITTEN}, "23514"),
         ({"owner_id": uuid.uuid4()}, "23503"),

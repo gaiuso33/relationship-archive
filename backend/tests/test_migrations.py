@@ -20,10 +20,11 @@ ALL_TABLES = {
 }
 
 
-def test_there_is_a_single_linear_history_ending_at_the_reauthentication_migration() -> None:
+def test_there_is_a_single_linear_history_ending_at_the_archive_export_migration() -> None:
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["0006"]
+    assert script.get_heads() == ["0007"]
+    assert script.get_revision("0007").down_revision == "0006"
     assert script.get_revision("0006").down_revision == "0005"
     assert script.get_revision("0005").down_revision == "0004"
     assert script.get_revision("0004").down_revision == "0003"
@@ -58,7 +59,7 @@ def test_upgrade_from_an_empty_database_and_round_trip(db_engine: Engine) -> Non
         assert tables() == {"alembic_version", "people", "notes"}
 
         command.upgrade(config, "head")
-        assert version() == "0006"
+        assert version() == "0007"
         assert tables() == ALL_TABLES
 
         command.downgrade(config, "0002")
@@ -70,7 +71,7 @@ def test_upgrade_from_an_empty_database_and_round_trip(db_engine: Engine) -> Non
         assert tables() == {"alembic_version"}
 
         command.upgrade(config, "head")
-        assert version() == "0006"
+        assert version() == "0007"
         assert tables() == ALL_TABLES
 
 

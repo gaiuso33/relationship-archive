@@ -1,6 +1,6 @@
 # Design proposal: re-authentication, export tickets and account deletion
 
-**Status: partly accepted. The person deletion summary (issue #102) and the export of one person (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Accepted (stage 2):** the re-authentication mechanism, built in the backend (issue #109, [reauthentication-api.md](reauthentication-api.md)). **Still proposed (stage 2):** full-archive export and account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
+**Status: partly accepted. The person deletion summary (issue #102) and the export of one person (issue #104) are implemented.** [ADR-005](decisions/ADR-005-export-deletion-and-audit.md#stages) splits the work into two stages. **Accepted (stage 1):** the export ticket flow for one person, and the person deletion summary. **Accepted (stage 2):** the re-authentication mechanism (issue #109, [reauthentication-api.md](reauthentication-api.md)) and full-archive export (issue #112, [exports-api.md](exports-api.md)), both built in the backend. **Still proposed (stage 2):** account deletion. This document supports [ADR-005](decisions/ADR-005-export-deletion-and-audit.md) and issue #16. Owner-decided behaviour is in the product requirements (section 7.2); this document proposes how to build it and lists what still needs a decision. Synthetic data only.
 
 ## Re-authentication
 
@@ -56,9 +56,9 @@ The token lifetime was 3600 seconds. This describes one project on one day, and 
 
 ## Export ticket and download flow
 
-Owner-decided: server-generated JSON; single-use tickets bound to the authenticated user and the export type; no email; no reusable secret in a URL; initial expiry two minutes. The JSON fields for one person are approved ([exports-api.md](exports-api.md#the-file)); those for the full archive are unresolved.
+Owner-decided: server-generated JSON; single-use tickets bound to the authenticated user and the export type; no email; no reusable secret in a URL; initial expiry two minutes. The JSON fields are approved ([exports-api.md](exports-api.md#the-file)).
 
-**Accepted for `person` exports (stage 1).** The `archive` parts below are stage 2 and still proposed.
+**Accepted** for `person` exports (stage 1) and, on 2027-01-01, for `archive` exports (stage 2, issue #112). An `archive` export is recorded as `export.archive`, without a person, and has a 50 MB limit: a larger one is refused with `413` before the marker or the ticket is used.
 
 **Table `export_tickets`:** `token_hash` (SHA-256, primary key), `owner_id`, `scope` (`archive` or `person`), `person_id` (null for a full export), `created_at`, `expires_at`, `consumed_at`. The ticket itself (at least 256 random bits) is never stored.
 
@@ -66,7 +66,7 @@ Owner-decided: server-generated JSON; single-use tickets bound to the authentica
 2. **Redeem.** `POST /api/v1/exports/download` with a body `{"ticket": "...", "scope": "person"}` and the bearer token. The client states the scope so that a ticket for one export type cannot be used as the other. In one statement the server marks the ticket consumed **only if** the hash matches, the owner is the caller, the scope matches, it is unconsumed and it has not expired. If no row changed, the answer is the same `404` for every reason (unknown, used, expired, someone else's, wrong type), and `export.person/refused` is written. If a row changed, the server builds the JSON **now** from the database (no stored copy), writes `export.person/downloaded`, commits, and then answers `200` with `Content-Type: application/json`, `Content-Disposition: attachment` and `Cache-Control: no-store`. If building the file fails, the transaction rolls back and the ticket can be used again.
 3. The frontend fetches the response as a file and offers it to the user. A plain link cannot send the bearer token, which is why the ticket is redeemed by a `POST` and not a link.
 
-Properties: the ticket never appears in a URL, header or log; a second use fails; another user's token is useless without their ticket; a leaked ticket alone is useless without that user's bearer token. A user's used and expired rows are removed when they next ask for an export (no scheduler). The body of both requests is never logged. The export has no pagination; a very large archive is a known limit to measure before release.
+Properties: the ticket never appears in a URL, header or log; a second use fails; another user's token is useless without their ticket; a leaked ticket alone is useless without that user's bearer token. A user's used and expired rows are removed when they next ask for an export (no scheduler). The body of both requests is never logged. The export has no pagination.
 
 ## Person deletion summary
 
@@ -140,5 +140,5 @@ Nothing in stage 1 is waiting for a decision.
 1. Approve or amend the pending-deletion design, including keeping `(owner_id, purge_after)` until earlier tokens expire, and whether to reject tokens with an over-long lifetime.
 2. ~~Run the Supabase freshness check, then choose the recency window.~~ Done on 2026-12-31: 2 minutes for the password, 5 minutes for the marker. The [three additions](#additions) are approved too.
 3. Approve the rest of the stage 2 parts of ADR-005, including the server-held deletion key and the exact Supabase request (to be checked against Supabase's current documentation).
-4. Confirm the stage 2 audit events for full export and account deletion. Those for re-authentication are accepted.
+4. Confirm the stage 2 audit events for account deletion. Those for re-authentication and full export are accepted.
 5. Unresolved and left open: audit retention, reminder-settings scope, backup and provider retention (#33).

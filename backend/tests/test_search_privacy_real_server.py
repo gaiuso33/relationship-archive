@@ -209,10 +209,11 @@ def forget_users(engine: Engine) -> None:
         connection.execute(
             text("delete from people where owner_id in (:a, :b)"), {"a": USER_A, "b": USER_B}
         )
-        connection.execute(
-            text("delete from reauthentications where owner_id in (:a, :b)"),
-            {"a": USER_A, "b": USER_B},
-        )
+        for table in ("reauthentications", "export_tickets"):
+            connection.execute(
+                text(f"delete from {table} where owner_id in (:a, :b)"),  # noqa: S608
+                {"a": USER_A, "b": USER_B},
+            )
         # Deleting people through the API records it.
         connection.execute(
             text("delete from audit_events where owner_id in (:a, :b)"), {"a": USER_A, "b": USER_B}
@@ -402,6 +403,56 @@ def test_an_export_through_the_real_server_never_logs_its_ticket_or_content(
         invalid = call(port, "POST", download, auth_a, {**redeem, "ticket": ticket + "x"})
         assert_safe_error(*invalid, 422)
         assert ticket not in invalid[2]
+        output = stop_and_read()
+
+    assert_clean_output(output, path_logged=False)
+    assert download in output
+    for value in (ticket, person):
+        assert value not in output
+
+
+def test_a_full_export_through_the_real_server_never_logs_its_ticket_or_content(
+    project_url: str, log_format: str, tmp_path: Path, clean_database: Engine
+) -> None:
+    auth_a, auth_b = token(project_url, USER_A), token(project_url, USER_B)
+    exports, now = "/api/v1/exports", int(time.time())
+    claims = a.valid_claims(
+        iss=f"{project_url}/auth/v1",
+        sub=USER_A,
+        session_id=str(uuid.uuid4()),
+        amr=[{"method": "password", "timestamp": now}],
+    )
+    with real_server(project_url, log_format, tmp_path, database_url=database_url_for_tests()) as (
+        port,
+        stop_and_read,
+    ):
+        _, _, body = call(port, "POST", PEOPLE, auth_a, {"display_name": NAME_A})
+        person = json.loads(body)["id"]
+        call(port, "POST", f"{PEOPLE}/{person}/notes", auth_a, {"content": NOTE})
+        call(port, "POST", PEOPLE, auth_b, {"display_name": NAME_B})
+        assert_safe_error(*call(port, "POST", exports, auth_a, {"scope": "archive"}), 403)
+        status, _, body = call(
+            port,
+            "POST",
+            "/api/v1/reauthentication",
+            auth_a,
+            {"access_token": a.make_token(claims), "purpose": "archive_export"},
+        )
+        assert status == 201, body
+
+        status, _, body = call(port, "POST", exports, auth_a, {"scope": "archive"})
+        assert status == 201, body
+        ticket = json.loads(body)["ticket"]
+        redeem = {"scope": "archive", "ticket": ticket}
+        download = f"{exports}/download"
+        refused = [call(port, "POST", download, auth_b, redeem)]
+        status, _, body = call(port, "POST", download, auth_a, redeem)
+        assert status == 200
+        assert NAME_A in body and NOTE in body and NAME_B not in body
+        refused.append(call(port, "POST", download, auth_a, redeem))
+        for answer in refused:
+            assert_safe_error(*answer, 404)
+            assert ticket not in answer[2]
         output = stop_and_read()
 
     assert_clean_output(output, path_logged=False)

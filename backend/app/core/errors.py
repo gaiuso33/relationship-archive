@@ -36,6 +36,7 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     CONFLICT = "conflict"
+    TOO_LARGE = "too_large"
     VALIDATION_ERROR = "validation_error"
     INTERNAL_ERROR = "internal_error"
     SERVICE_UNAVAILABLE = "service_unavailable"
@@ -50,6 +51,7 @@ APPROVED: dict[ErrorCode, tuple[int, str]] = {
     ErrorCode.NOT_FOUND: (404, "The requested resource was not found."),
     ErrorCode.METHOD_NOT_ALLOWED: (405, "This method is not allowed for this resource."),
     ErrorCode.CONFLICT: (409, "The request conflicts with existing data."),
+    ErrorCode.TOO_LARGE: (413, "There is too much data for one file."),
     ErrorCode.VALIDATION_ERROR: (422, "Some fields are missing or invalid."),
     ErrorCode.INTERNAL_ERROR: (500, "An unexpected error occurred."),
     ErrorCode.SERVICE_UNAVAILABLE: (

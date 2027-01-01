@@ -4,8 +4,8 @@ Proof that the user has just entered their password again, needed before exporti
 and before deleting the account (issue #109). The decision is in
 [ADR-005](decisions/ADR-005-export-deletion-and-audit.md), decision 4.
 
-**Status.** The backend is built. Nothing uses it yet: the full export will be the first action that
-asks for it, and brings the password prompt on the screen.
+**Status.** The backend is built, and [exporting the whole archive](exports-api.md) requires it. The
+password prompt on the screen is not built yet (issue #112).
 
 ## How it works
 
@@ -55,7 +55,8 @@ sign-in is refused as `not_recent`, check the server's clock.
   ones stay. They cannot be used, but they link a user to a session, so **account deletion must remove
   them**.
 
-An action uses it like this, in `backend/app/services/reauthentication.py`:
+An action uses it like this, with `backend/app/services/reauthentication.py`. `issue_archive_ticket` in
+`exports.py` is an example:
 
 ```python
 if not use_permission(session, owner_id, Purpose.ARCHIVE_EXPORT):

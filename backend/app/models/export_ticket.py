@@ -28,8 +28,11 @@ class ExportTicket(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint("octet_length(token_hash) = 32", name="token_hash_is_sha256"),
-        # The full archive (stage 2) will need a migration to be allowed here.
-        CheckConstraint("scope = 'person'", name="scope_allowed"),
+        CheckConstraint("scope IN ('person', 'archive')", name="scope_allowed"),
+        # The foreign key does not check a ticket without a person, so this rule is needed too.
+        CheckConstraint(
+            "(scope = 'person') = (person_id IS NOT NULL)", name="person_id_matches_scope"
+        ),
         CheckConstraint("expires_at > created_at", name="expires_after_creation"),
         Index("ix_export_tickets_owner_id_person_id", "owner_id", "person_id"),
     )
@@ -39,7 +42,8 @@ class ExportTicket(Base):
     # The verified Supabase user id. Never exposed or logged.
     owner_id: Mapped[uuid.UUID]
     scope: Mapped[str] = mapped_column(Text)
-    person_id: Mapped[uuid.UUID]
+    # Empty for the whole archive.
+    person_id: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -17,7 +17,8 @@ class AuditRecord(Base):
     __table_args__ = (
         # A new event needs a migration as well as an entry in `AuditEvent`.
         CheckConstraint(
-            "(event_type = 'export.person' AND outcome IN ('issued', 'downloaded', 'refused')) "
+            "(event_type IN ('export.person', 'export.archive') "
+            "AND outcome IN ('issued', 'downloaded', 'refused')) "
             "OR (event_type = 'person.deletion' "
             "AND outcome IN ('started', 'completed', 'failed')) "
             "OR (event_type = 'reauthentication' AND outcome IN ('accepted', 'refused'))",
@@ -26,12 +27,13 @@ class AuditRecord(Base):
         # A refused export may lack a person, because its ticket may be unknown.
         CheckConstraint(
             "person_id IS NOT NULL OR (event_type = 'export.person' AND outcome = 'refused') "
-            "OR event_type = 'reauthentication'",
+            "OR event_type IN ('export.archive', 'reauthentication')",
             name="person_id_required",
         ),
-        # Re-authentication concerns no person.
+        # A full export and re-authentication concern no single person.
         CheckConstraint(
-            "person_id IS NULL OR event_type <> 'reauthentication'", name="person_id_not_allowed"
+            "person_id IS NULL OR event_type NOT IN ('export.archive', 'reauthentication')",
+            name="person_id_not_allowed",
         ),
         Index("ix_audit_events_owner_id_occurred_at", "owner_id", "occurred_at"),
         # The migration also adds a trigger that refuses every UPDATE. SQLAlchemy models and

@@ -152,7 +152,7 @@ It holds no personal content: see [audit-records.md](audit-records.md).
 
 ### Export ticket
 - Hash of the ticket; the ticket itself is never stored.
-- Owner and person identifiers, and the export type.
+- Owner identifier, the export type, and the person identifier unless it is for the whole archive.
 - Times of creation, expiry and use.
 
 It allows one download within two minutes: see [exports-api.md](exports-api.md).
@@ -187,11 +187,11 @@ Likely initial endpoints:
 - `POST /api/v1/people/{person_id}/notes` — add a note.
 - `PATCH /api/v1/people/{person_id}/notes/{note_id}` — edit a note.
 - `DELETE /api/v1/people/{person_id}/notes/{note_id}` — delete a note.
-- `POST /api/v1/exports` — ask for a ticket to export one person.
+- `POST /api/v1/exports` — ask for a ticket to export one person, or the whole archive after re-authentication.
 - `POST /api/v1/exports/download` — use the ticket to download the file.
 - `POST /api/v1/reauthentication` — prove a new password sign-in before a sensitive action.
 
-The people endpoints (`/api/v1/people`) are implemented; their contract, limits and ownership rules are in [people-api.md](people-api.md). Another user's person is reported as `404`, the same as a missing one. Search by name is implemented as `POST /api/v1/people/search`, which keeps the search text out of URLs; its matching rules and limits are in [people-api.md](people-api.md#searching-by-name). The notes endpoints are implemented too, including edit and delete, which extend the original list-and-add contract at the owner's approval (issue #13); see [notes-api.md](notes-api.md). A note's person and owner are checked together, and a missing or foreign person or note is also `404`. The export endpoints are implemented for one person: see [exports-api.md](exports-api.md). Re-authentication is implemented, but no action uses it yet: see [reauthentication-api.md](reauthentication-api.md).
+The people endpoints (`/api/v1/people`) are implemented; their contract, limits and ownership rules are in [people-api.md](people-api.md). Another user's person is reported as `404`, the same as a missing one. Search by name is implemented as `POST /api/v1/people/search`, which keeps the search text out of URLs; its matching rules and limits are in [people-api.md](people-api.md#searching-by-name). The notes endpoints are implemented too, including edit and delete, which extend the original list-and-add contract at the owner's approval (issue #13); see [notes-api.md](notes-api.md). A note's person and owner are checked together, and a missing or foreign person or note is also `404`. The export endpoints are implemented for one person and for the whole archive: see [exports-api.md](exports-api.md). Re-authentication is implemented, and exporting the whole archive requires it: see [reauthentication-api.md](reauthentication-api.md).
 
 All inputs and outputs must be validated. Responses must avoid exposing database internals, authentication secrets, or unrelated personal records.
 
